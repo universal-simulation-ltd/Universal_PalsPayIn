@@ -1,4 +1,4 @@
-import { AdvancedMenu, MENU, type MenuTheme } from '@unisim/sdk'
+import { MENU, type MenuTheme } from '@unisim/sdk'
 // Generated — `npm run credits` after any dependency change. Never edit it by
 // hand: it is read off the installed tree, so a hand-kept list drifts from the
 // lockfile the first time anyone upgrades anything, and a credits list naming a
@@ -27,6 +27,21 @@ const tintFor = (theme: MenuTheme) => (theme === 'dark' ? { bg: MENU.dark.accent
 const restFor = (theme: MenuTheme) => (theme === 'dark' ? MENU.dark.body : REST_COLOR);
 const faintFor = (theme: MenuTheme) => (theme === 'dark' ? MENU.dark.muted : LIGHT_FAINT);
 
+
+// About this app: at the foot of Tune this app (the navbar's `about`, App.tsx).
+// It was the only row of an Advanced section in this menu until SDK 0.308.0
+// (James, 2026-12-16: the pill is the profile, the app's rows and Tune this
+// app; Advanced and the knowledge base live in Tune).
+export const ABOUT = {
+  repo:    'https://github.com/universal-simulation-ltd/Universal_PalsPayIn',
+  subject: 'Your ledger',
+  except:  'sharing it through the end-to-end encrypted relay',
+  headline: 'Other bill splitters keep your spending on their servers, tied to an account.',
+  version: __APP_VERSION__,
+  credits,
+  noticesHref: 'https://github.com/universal-simulation-ltd/Universal_PalsPayIn/blob/main/THIRD-PARTY-NOTICES.md',
+};
+
 export default function AppMenu() {
   const theme = useThemeStore((s) => s.effective);
   const open = useGroupStore((s) => s.open);
@@ -36,22 +51,6 @@ export default function AppMenu() {
     <>
       <MenuLabel theme={theme}>Groups</MenuLabel>
       <MenuRow theme={theme} glyph="👥" label="All groups" onClick={() => open(null)} disabled={activeId === null} />
-
-      {/* Advanced — the SDK's own category, so every app in the suite has one in
-          the same place, and whatever goes in it next is one change rather than
-          nineteen. "About this app" is always its last row. */}
-      <AdvancedMenu
-        theme={theme}
-        about={{
-          repo:    'https://github.com/universal-simulation-ltd/Universal_PalsPayIn',
-          subject: 'Your ledger',
-          except:  'sharing it through the end-to-end encrypted relay',
-          headline: 'Other bill splitters keep your spending on their servers, tied to an account.',
-          version: __APP_VERSION__,
-          credits,
-          noticesHref: 'https://github.com/universal-simulation-ltd/Universal_PalsPayIn/blob/main/THIRD-PARTY-NOTICES.md',
-        }}
-      />
     </>
   );
 }

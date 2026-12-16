@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { UniversalAppsNavBar, UpdateNotice } from '@unisim/sdk';
 import ProductLogo from './components/Header/ProductLogo';
-import AppMenu from './components/Header/AppMenu';
+import AppMenu, { ABOUT } from './components/Header/AppMenu';
 import GroupList from './components/GroupList';
 import GroupView from './components/GroupView';
 import MergeReview from './components/MergeReview';
@@ -62,6 +62,7 @@ export default function App() {
         productLogo={<ProductLogo />}
         productHomeHref={import.meta.env.BASE_URL}
         actions={<AppMenu />}
+        about={ABOUT}
         theme={theme}
         themeStore={useThemeStore}
         suiteSwitcherIconSrc={`${import.meta.env.BASE_URL}unisim-icon.png`}
