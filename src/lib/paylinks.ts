@@ -31,10 +31,37 @@ export interface PayOption {
 export function cleanHandle(raw: string): string {
   return raw
     .trim()
-    .replace(/^https?:\/\/(www\.)?(paypal\.me|monzo\.me|revolut\.me)\//i, '')
+    .replace(/^(https?:\/\/)?(www\.)?(paypal\.me|monzo\.me|revolut\.me)\//i, '')
     .replace(/^@/, '')
     .replace(/[/?#].*$/, '')
     .trim();
+}
+
+/** The currencies a PayPal.me link can ask for, and those of them PayPal takes only in whole units. */
+const PAYPAL_CURRENCIES = new Set([
+  'AUD', 'BRL', 'CAD', 'CHF', 'CNY', 'CZK', 'DKK', 'EUR', 'GBP', 'HKD', 'HUF', 'ILS', 'JPY', 'MXN', 'MYR', 'NOK',
+  'NZD', 'PHP', 'PLN', 'SEK', 'SGD', 'THB', 'TWD', 'USD',
+]);
+const PAYPAL_WHOLE_ONLY = new Set(['HUF', 'JPY', 'TWD']);
+
+/**
+ * Somebody's PayPal.me address, with the amount on the end where PayPal can
+ * take it. The one builder for the Pay button and for the message, so the two
+ * can never ask for different money. null when no handle is left to link to.
+ */
+export function paypalLink(handle: string, minor: number, currency: string): { url: string; carriesAmount: boolean } | null {
+  const h = cleanHandle(handle);
+  if (!h) return null;
+  const base = `https://paypal.me/${encodeURIComponent(h)}`;
+  const amount = paypalAmount(minor, currency);
+  return amount === null ? { url: base, carriesAmount: false } : { url: `${base}/${amount}${currency}`, carriesAmount: true };
+}
+
+function paypalAmount(minor: number, currency: string): string | null {
+  if (!PAYPAL_CURRENCIES.has(currency) || minor <= 0) return null;
+  if (!PAYPAL_WHOLE_ONLY.has(currency)) return decimalAmount(minor, currency);
+  const unit = 10 ** currencyExponent(currency);
+  return minor % unit === 0 ? String(minor / unit) : null;
 }
 
 function decimalAmount(minor: number, currency: string): string {
@@ -78,17 +105,18 @@ export function payOptions(handles: MemberHandles | undefined, minor: number, cu
       note: `They said cash suits them. Hand it over, then record it here — ${pretty} is on your clipboard if you need it.`,
     });
   }
-  if (handles.paypal) {
-    const h = cleanHandle(handles.paypal);
-    if (h) {
-      out.push({
-        kind: 'paypal',
-        label: `Open PayPal — ${pretty} filled in`,
-        url: `https://paypal.me/${encodeURIComponent(h)}/${amount}${currency}`,
-        carriesAmount: true,
-        note: 'You review and send inside PayPal. The app never learns whether it went through.',
-      });
-    }
+  const paypal = handles.paypal ? paypalLink(handles.paypal, minor, currency) : null;
+  if (paypal) {
+    out.push({
+      kind: 'paypal',
+      label: paypal.carriesAmount ? `Open PayPal with ${pretty} filled in` : 'Open their PayPal.me page',
+      url: paypal.url,
+      copyText: paypal.carriesAmount ? undefined : amount,
+      carriesAmount: paypal.carriesAmount,
+      note: paypal.carriesAmount
+        ? 'You review and send inside PayPal. The app never learns whether it went through.'
+        : `This PayPal.me link can't carry that amount, so ${pretty} is on your clipboard to paste.`,
+    });
   }
   if (handles.monzo) {
     const h = cleanHandle(handles.monzo);

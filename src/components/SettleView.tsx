@@ -147,11 +147,11 @@ function ShareSummary({
       {payeesWithDetails.length > 0 ? (
         <label className="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
           <input type="checkbox" className={checkboxCls} checked={includePayDetails} onChange={(e) => setIncludePayDetails(e.target.checked)} />
-          Include how to pay {new Intl.ListFormat('en-GB').format(payeesWithDetails.map((m) => m.name))}
+          Include pay links and how to pay {new Intl.ListFormat('en-GB').format(payeesWithDetails.map((m) => m.name))}
         </label>
       ) : (
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-          To offer cash or bank details in this message, tap the people count under the group name and add them there.
+          To put pay links or bank details in this message, tap the people count under the group name and add them there.
         </p>
       )}
 
@@ -160,6 +160,12 @@ function ShareSummary({
       </ScrollFade>
 
       <div className="mt-3 flex flex-wrap gap-2">
+        {typeof navigator !== 'undefined' && 'share' in navigator && (
+          // The device's own share sheet: you pick who gets it and press send.
+          <button type="button" className={btnGhost} onClick={() => void navigator.share({ text: message }).catch(() => {})}>
+            Share…
+          </button>
+        )}
         <CopyButton text={message} label="Copy the message" />
       </div>
     </section>

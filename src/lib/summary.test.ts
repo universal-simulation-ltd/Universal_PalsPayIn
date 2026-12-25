@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { balances, pairwiseDebts } from './balances';
-import { effectiveLedger, type ExpenseEvent, type LedgerEvent, type MemberEvent } from './events';
+import { effectiveLedger, type ExpenseEvent, type LedgerEvent, type MemberEvent, type MemberHandles } from './events';
+import { parseAmount } from './money';
 import { chooseSettlePlan } from './settle';
 import { payDetailsBlock, settlementMessage } from './summary';
 
@@ -99,6 +100,41 @@ describe('settlement message', () => {
   });
 });
 
+describe('pay links in the message', () => {
+  const withHandles = (handles: MemberHandles, currency = 'GBP', minor = 4260) => {
+    const { james, events } = scenario();
+    const amended = events.map((e) => (e.kind === 'expense' ? { ...e, currency, minor } : e));
+    const ledger = effectiveLedger([
+      ...amended,
+      { kind: 'amend', id: id(), author: 'd', at: 1_700_000_005_000, supersedes: james.id, body: { name: 'James', colour: james.colour, handles } },
+    ]);
+    const bal = balances(ledger);
+    const plan = chooseSettlePlan(bal, pairwiseDebts(ledger)).plan;
+    return { plan, msg: settlementMessage({ groupName: 'Trip', ledger, bal, plan, includePayDetails: true }) };
+  };
+
+  it('puts each transfer’s own amount in its PayPal link, exactly', () => {
+    const { plan, msg } = withHandles({ paypal: 'https://paypal.me/james/' }, 'GBP', 10_001);
+    const linked = [...msg.matchAll(/https:\/\/paypal\.me\/james\/([\d.]+)GBP/g)].map((m) => parseAmount(m[1], 'GBP'));
+    expect(linked).toEqual(plan.map((t) => t.minor));
+    expect(msg).toContain('- Jenny pays James £33.34\n  https://paypal.me/james/33.34GBP');
+    // Nothing else is offered, so there is no paragraph repeating it.
+    expect(msg).not.toContain('Paying James');
+  });
+
+  it('leaves the amount off where PayPal cannot take it', () => {
+    expect(withHandles({ paypal: 'james' }, 'KWD', 3000).msg).toContain('  https://paypal.me/james\n');
+    expect(withHandles({ paypal: 'james' }, 'HUF', 1000).msg).toContain('  https://paypal.me/james\n');
+    expect(withHandles({ paypal: 'james' }, 'HUF', 300_000).msg).toContain('https://paypal.me/james/1000HUF');
+    expect(withHandles({ paypal: 'james' }, 'JPY', 3000).msg).toContain('https://paypal.me/james/1000JPY');
+  });
+
+  it('gives Monzo and Revolut their page, never an amount', () => {
+    const { msg } = withHandles({ monzo: '@jm', revolut: 'revolut.me/jm2', paypal: 'james' });
+    expect(msg).toContain('Paying James: PayPal (link above), Monzo (https://monzo.me/jm) or Revolut (https://revolut.me/jm2).');
+  });
+});
+
 describe('pay details block', () => {
   it('lists nothing for someone who has offered nothing', () => {
     expect(payDetailsBlock('Sam', undefined)).toBeNull();
@@ -108,7 +144,7 @@ describe('pay details block', () => {
 
   it('names each method and reproduces the handles verbatim', () => {
     const block = payDetailsBlock('Sam', { cash: true, paypal: 'sam-pays', monzo: 'samm', revolut: 'samr' });
-    expect(block?.[0]).toBe('Paying Sam: cash, PayPal (paypal.me/sam-pays), Monzo (monzo.me/samm) or Revolut (revolut.me/samr).');
+    expect(block?.[0]).toBe('Paying Sam: cash, PayPal (https://paypal.me/sam-pays), Monzo (https://monzo.me/samm) or Revolut (https://revolut.me/samr).');
   });
 
   it('keeps both the structured account and the free-text extras', () => {

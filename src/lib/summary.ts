@@ -12,7 +12,7 @@ import type { BalancesResult } from './balances';
 import type { EffectiveLedger, EventId, MemberHandles } from './events';
 import { PAY_METHODS, offersMethod } from './events';
 import { formatAmount } from './money';
-import { bankDetailsText } from './paylinks';
+import { bankDetailsText, cleanHandle, paypalLink } from './paylinks';
 import type { Transfer } from './settle';
 
 export interface SummaryOptions {
@@ -72,6 +72,9 @@ export function settlementMessage(opts: SummaryOptions): string {
     lines.push(plan.length === 1 ? 'To settle up:' : `To settle up in ${plan.length} transfers:`);
     for (const t of plan) {
       lines.push(`- ${nameOf(t.from)} pays ${nameOf(t.to)} ${formatAmount(t.minor, t.currency)}`);
+      // Under the line it belongs to, with that line's amount where PayPal can take it.
+      const paypal = includePayDetails ? paypalLink(handlesOf(t.to)?.paypal ?? '', t.minor, t.currency) : null;
+      if (paypal) lines.push(`  ${paypal.url}`);
     }
 
     if (includePayDetails) {
@@ -81,7 +84,7 @@ export function settlementMessage(opts: SummaryOptions): string {
       const payees: EventId[] = [];
       for (const t of plan) if (!payees.includes(t.to)) payees.push(t.to);
       for (const payee of payees) {
-        const block = payDetailsBlock(nameOf(payee), handlesOf(payee));
+        const block = payDetailsBlock(nameOf(payee), handlesOf(payee), { paypalAbove: true });
         if (block) {
           lines.push('');
           lines.push(...block);
@@ -96,14 +99,17 @@ export function settlementMessage(opts: SummaryOptions): string {
 }
 
 /** One payee's "feel free to pay me by…" paragraph, or null if they have offered nothing. */
-export function payDetailsBlock(name: string, handles: MemberHandles | undefined): string[] | null {
+export function payDetailsBlock(name: string, handles: MemberHandles | undefined, opts?: { paypalAbove?: boolean }): string[] | null {
   const offered = PAY_METHODS.filter((m) => offersMethod(handles, m));
   if (offered.length === 0) return null;
+  // PayPal alone, already linked under its transfer, needs no paragraph of its own.
+  if (opts?.paypalAbove && offered.length === 1 && offered[0] === 'paypal') return null;
 
   const described = offered.map((m) => {
-    if (m === 'paypal' && handles?.paypal) return `PayPal (paypal.me/${handles.paypal.trim()})`;
-    if (m === 'monzo' && handles?.monzo) return `Monzo (monzo.me/${handles.monzo.trim()})`;
-    if (m === 'revolut' && handles?.revolut) return `Revolut (revolut.me/${handles.revolut.trim()})`;
+    if (m === 'paypal' && opts?.paypalAbove) return 'PayPal (link above)';
+    if (m === 'paypal' || m === 'monzo' || m === 'revolut') {
+      return `${METHOD_LABEL[m]} (https://${m}.me/${encodeURIComponent(cleanHandle(handles?.[m] ?? ''))})`;
+    }
     return METHOD_LABEL[m];
   });
 
