@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import SplitwisePreview, { splitwiseProblem } from './SplitwisePreview';
+import { readSplitwise, type SplitwiseImport } from '../lib/splitwise';
 import { phoneConfirm, SelectCheckbox, SelectionBar, useFileDrop, useRevealOnOpen, useSelection, type ListSelection } from '@unisim/sdk';
 import { useGroupStore } from '../stores/groupStore';
 import { balances } from '../lib/balances';
@@ -28,6 +30,14 @@ export default function GroupList() {
   const importPicker = useFileDrop({
     onFiles: (files) => { if (files[0]) void onFile(files[0]); },
     accept: 'application/json,.json',
+    multiple: false,
+    clickToBrowse: false,
+  });
+
+  const [splitwise, setSplitwise] = useState<SplitwiseImport | null>(null);
+  const splitwisePicker = useFileDrop({
+    onFiles: (files) => { if (files[0]) void onSplitwise(files[0]); },
+    accept: 'text/csv,.csv',
     multiple: false,
     clickToBrowse: false,
   });
@@ -75,6 +85,25 @@ export default function GroupList() {
     }
   };
 
+  const onSplitwise = async (file: File) => {
+    setImportError(null);
+    setSplitwise(null);
+    try {
+      setSplitwise(await readSplitwise(await file.text(), file.name));
+    } catch (e) {
+      setImportError(splitwiseProblem(e));
+    }
+  };
+
+  const splitwiseButton = (
+    <button type="button" className={btnGhost} onClick={splitwisePicker.open} title="Open the .csv that Splitwise’s “Export as spreadsheet” saves">
+      <Key>
+        <UploadIcon />
+      </Key>
+      Bring in from Splitwise…
+    </button>
+  );
+
   const startPanel = (
     <section className={card}>
       {!creating ? (
@@ -91,6 +120,7 @@ export default function GroupList() {
             </Key>
             Import a ledger file…
           </button>
+          {splitwiseButton}
           <button type="button" className={btnGhost} onClick={() => void loadExample()}>
             Load an example
           </button>
@@ -138,6 +168,7 @@ export default function GroupList() {
               </Key>
               Import a ledger file…
             </button>
+            {splitwiseButton}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Not sure how a split should look?{' '}
@@ -156,6 +187,8 @@ export default function GroupList() {
       {/* The hook clears the value after every pick, so the same ledger file
           can be re-imported. */}
       <input {...importPicker.inputProps} className="hidden" />
+      <input {...splitwisePicker.inputProps} className="hidden" />
+      {splitwise && <SplitwisePreview result={splitwise} onClose={() => setSplitwise(null)} />}
     </section>
   );
 

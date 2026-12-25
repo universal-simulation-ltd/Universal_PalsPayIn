@@ -27,6 +27,10 @@ Live at **[opensource.unisim.co.uk/palspayin](https://opensource.unisim.co.uk/pa
   the fewest possible"*, falling back honestly above the measured limit. By
   default it prefers a plan where nobody pays someone they never owed, even
   when that costs one extra transfer.
+- **Bring a group over from Splitwise** — open the spreadsheet Splitwise
+  exports. Balances come out exactly as the file ends, or nothing is brought in.
+- **Send the settle-up as one message** — balances, who pays whom, and pay
+  links (PayPal.me with the amount, Monzo and Revolut pages). You send it.
 - **Share as a link** — the whole ledger travels in the part of the URL after
   `#`, which never reaches any server. A live size meter tells you when the
   link outgrows a QR code or a messaging app, and a **file export** has no

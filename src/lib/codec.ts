@@ -22,7 +22,7 @@ const MAGIC = [0x55, 0x50, 0x31]; // "UP1"
 // can carry this particular ledger without loss (`minimumVersion`), so a group
 // where nobody has ticked cash still produces a v2 link an un-updated phone can
 // open. Tests pin the v1 and v2 paths so neither can rot.
-const FORMAT_VERSION = 3;
+const FORMAT_VERSION = 4;
 const OLDEST_READABLE_VERSION = 1;
 const EPOCH_2020 = Date.UTC(2020, 0, 1);
 
@@ -125,6 +125,11 @@ class Reader {
  */
 export function minimumVersion(events: LedgerEvent[]): number {
   const needsV3 = (h: MemberEvent['handles']) => Boolean(h && (h.cash || bankAccountFilled(h.bankAccount)));
+  // v4 adds only dates before 2020, which came in with Splitwise histories.
+  for (const e of events) {
+    const dated = (e.kind === 'amend' ? e.body : e) as { date?: string };
+    if (dated.date && dated.date < '2020-01-01') return 4;
+  }
   for (const e of events) {
     if (e.kind === 'member' && needsV3(e.handles)) return 3;
     if (e.kind === 'amend') {
@@ -177,11 +182,11 @@ export function encodeLedger(group: Pick<Group, 'groupId' | 'name' | 'events'>, 
         break;
       case 'expense':
         w.byte(1);
-        encodeExpenseBody(w, e, memberIdx, currencyIdx);
+        encodeExpenseBody(w, e, memberIdx, currencyIdx, version);
         break;
       case 'payment':
         w.byte(2);
-        encodePaymentBody(w, e, memberIdx, currencyIdx);
+        encodePaymentBody(w, e, memberIdx, currencyIdx, version);
         break;
       case 'amend': {
         w.byte(3);
@@ -189,10 +194,10 @@ export function encodeLedger(group: Pick<Group, 'groupId' | 'name' | 'events'>, 
         const body = e.body as Record<string, unknown>;
         if ('payer' in body) {
           w.byte(1);
-          encodeExpenseBody(w, body as never, memberIdx, currencyIdx);
+          encodeExpenseBody(w, body as never, memberIdx, currencyIdx, version);
         } else if ('from' in body) {
           w.byte(2);
-          encodePaymentBody(w, body as never, memberIdx, currencyIdx);
+          encodePaymentBody(w, body as never, memberIdx, currencyIdx, version);
         } else {
           w.byte(0);
           encodeMemberBody(w, body as never, version);
@@ -347,13 +352,15 @@ function decodeMemberBody(r: Reader, version: number): Pick<MemberEvent, 'name' 
   return { name, colour, ...(Object.keys(handles).length ? { handles } : {}) };
 }
 
-function encodeDate(w: Writer, iso: string) {
+/** Days from 2020-01-01; from v4 the number is signed, so earlier dates survive. */
+function encodeDate(w: Writer, iso: string, version: number) {
   const days = Math.round((Date.parse(iso + 'T00:00:00Z') - EPOCH_2020) / 86_400_000);
-  w.varint(Math.max(0, days));
+  if (version >= 4) w.zigzag(days);
+  else w.varint(Math.max(0, days));
 }
 
-function decodeDate(r: Reader): string {
-  return new Date(EPOCH_2020 + r.varint() * 86_400_000).toISOString().slice(0, 10);
+function decodeDate(r: Reader, version: number): string {
+  return new Date(EPOCH_2020 + (version >= 4 ? r.zigzag() : r.varint()) * 86_400_000).toISOString().slice(0, 10);
 }
 
 function encodeExpenseBody(
@@ -361,11 +368,12 @@ function encodeExpenseBody(
   e: Pick<ExpenseEvent, 'payer' | 'minor' | 'currency' | 'date' | 'description' | 'category' | 'split' | 'charged'>,
   memberIdx: (id: EventId) => number,
   currencyIdx: (c: string) => number,
+  version: number,
 ) {
   w.varint(memberIdx(e.payer));
   w.zigzag(e.minor);
   w.varint(currencyIdx(e.currency));
-  encodeDate(w, e.date);
+  encodeDate(w, e.date, version);
   w.string(e.description);
   w.byte((e.category ? 1 : 0) | (e.charged ? 2 : 0));
   if (e.category) w.string(e.category);
@@ -420,12 +428,13 @@ function encodePaymentBody(
   p: Pick<PaymentEvent, 'from' | 'to' | 'minor' | 'currency' | 'date' | 'note' | 'charged'>,
   memberIdx: (id: EventId) => number,
   currencyIdx: (c: string) => number,
+  version: number,
 ) {
   w.varint(memberIdx(p.from));
   w.varint(memberIdx(p.to));
   w.zigzag(p.minor);
   w.varint(currencyIdx(p.currency));
-  encodeDate(w, p.date);
+  encodeDate(w, p.date, version);
   w.byte((p.note ? 1 : 0) | (p.charged ? 2 : 0));
   if (p.note) w.string(p.note);
   if (p.charged) {
@@ -468,7 +477,7 @@ export function decodeLedger(data: Uint8Array): Pick<Group, 'groupId' | 'name' |
     const payer = member(r.varint());
     const minor = r.zigzag();
     const cur = currency(r.varint());
-    const date = decodeDate(r);
+    const date = decodeDate(r, version);
     const description = r.string();
     const flags = r.byte();
     const category = flags & 1 ? r.string() : undefined;
@@ -511,7 +520,7 @@ export function decodeLedger(data: Uint8Array): Pick<Group, 'groupId' | 'name' |
     const to = member(r.varint());
     const minor = r.zigzag();
     const cur = currency(r.varint());
-    const date = decodeDate(r);
+    const date = decodeDate(r, version);
     const flags = r.byte();
     const note = flags & 1 ? r.string() : undefined;
     const charged = flags & 2 ? { currency: currency(r.varint()), minor: r.zigzag() } : undefined;
