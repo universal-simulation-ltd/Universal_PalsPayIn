@@ -116,7 +116,7 @@ export default function GroupView({ groupId }: { groupId: string }) {
             Below `lg` it stacks and the rail sits under the content. The forms
             and banners above stay full width: an itemised split needs the room. */}
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="space-y-5 lg:col-span-2">
+          <div className="min-w-0 space-y-5 lg:col-span-2">
             {/* The suite's tray tabs (SDK 0.216, BRANDING.md → Tabs). On a phone
                 they dock at the foot of the screen, one row of four sharing the
                 width (owner rule 2026-11-19, BRANDING.md → "On a phone,
