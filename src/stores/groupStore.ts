@@ -9,6 +9,7 @@ import { decodeShareFragment, importJson, MEMBER_COLOURS } from '../lib/codec';
 import { deleteRelayGroup, generateRelayKey, parseCapabilityFragment, syncWithRelay } from '../lib/relay';
 import type { RecurringTemplate } from '../lib/recurring';
 import { deleteGroup as idbDeleteGroup, deletePhoto, deviceId, loadGroups, saveGroup, type StoredGroup } from '../lib/store';
+import { getT } from '../i18n/runtime';
 
 export interface PendingSuspicions {
   groupId: string;
@@ -109,7 +110,7 @@ export const useGroupStore = create<GroupState>((set, get) => {
     if (g.relayEnabled) void get().syncNow();
   };
 
-  const mergeIntoGroup = async (g: StoredGroup, incoming: LedgerEvent[], sourceLabel: string) => {
+  const mergeIntoGroup = async (g: StoredGroup, incoming: LedgerEvent[], sourceLabel: 'file' | 'link') => {
     const { merged, added } = mergeEvents(g.events, incoming);
     if (added.length > 0) {
       const suspicions = findDuplicateSuspicions(g.events, added);
@@ -117,9 +118,9 @@ export const useGroupStore = create<GroupState>((set, get) => {
       if (suspicions.length > 0) {
         set({ pendingSuspicions: { groupId: g.groupId, suspicions } });
       }
-      set({ importNotice: `${added.length} new ${added.length === 1 ? 'entry' : 'entries'} merged from ${sourceLabel}.` });
+      set({ importNotice: getT().plural(sourceLabel === 'file' ? 'notices.merged_file' : 'notices.merged_link', added.length) });
     } else {
-      set({ importNotice: `Already up to date — nothing new in that ${sourceLabel}.` });
+      set({ importNotice: getT()(sourceLabel === 'file' ? 'notices.current_file' : 'notices.current_link') });
     }
   };
 
@@ -142,14 +143,14 @@ export const useGroupStore = create<GroupState>((set, get) => {
       try {
         const cap = parseCapabilityFragment(hash);
         if (cap) {
-          const name = new URLSearchParams(hash).get('n') ?? 'Shared group';
+          const name = new URLSearchParams(hash).get('n') ?? getT()('notices.shared_group');
           await get().joinRelay(cap.groupId, cap.key, name);
         } else if (hash.startsWith('d=')) {
           const payload = await decodeShareFragment(hash.slice(2));
           await get().importPayload(payload);
         }
       } catch {
-        set({ importNotice: 'That link did not contain a readable ledger — it may have been truncated by a messaging app. Ask for the file instead.' });
+        set({ importNotice: getT()('notices.bad_link') });
       } finally {
         history.replaceState(null, '', location.pathname + location.search);
       }
@@ -166,7 +167,7 @@ export const useGroupStore = create<GroupState>((set, get) => {
         .map((n, i) => ({ kind: 'member' as const, ...base(), name: n, colour: MEMBER_COLOURS[i % MEMBER_COLOURS.length] }));
       const group: StoredGroup = {
         groupId,
-        name: name.trim() || 'New group',
+        name: name.trim() || getT()('notices.new_group'),
         events: members,
         createdAt: Date.now(),
         updatedAt: Date.now(),
@@ -261,7 +262,7 @@ export const useGroupStore = create<GroupState>((set, get) => {
       await append([
         {
           kind: 'expense', ...base(), payer: t.payer, minor: t.minor, currency: t.currency,
-          date: dueDate, description: t.description, category: 'Recurring', split: t.split,
+          date: dueDate, description: t.description, category: getT()('notices.recurring'), split: t.split,
         } as ExpenseEvent,
       ]);
       const fresh = activeGroup();
@@ -297,7 +298,7 @@ export const useGroupStore = create<GroupState>((set, get) => {
       } else {
         const group: StoredGroup = { ...payload, createdAt: Date.now(), updatedAt: Date.now() };
         await saveGroup(group);
-        set((s) => ({ groups: [group, ...s.groups], activeId: group.groupId, importNotice: `Joined “${group.name}”.` }));
+        set((s) => ({ groups: [group, ...s.groups], activeId: group.groupId, importNotice: getT()('notices.joined', { name: group.name }) }));
       }
     },
 
@@ -377,7 +378,7 @@ export const useGroupStore = create<GroupState>((set, get) => {
         await persist({ ...fresh, events: merged, relayCursor: result.cursor });
         set({ sync: { syncing: false, problem: null, lastSync: Date.now() } });
       } else {
-        set({ sync: { syncing: false, problem: result.problem ?? 'Sync failed.', lastSync: get().sync.lastSync } });
+        set({ sync: { syncing: false, problem: result.problem ?? getT()('errors.sync'), lastSync: get().sync.lastSync } });
       }
     },
   };

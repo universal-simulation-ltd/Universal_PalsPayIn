@@ -6,27 +6,31 @@ import { formatAmount } from '../lib/money';
 import { MAX_IMPORT_PEOPLE, SplitwiseError, type SplitwiseImport } from '../lib/splitwise';
 import { useGroupStore } from '../stores/groupStore';
 import { btnPrimary, btnQuiet, CheckIcon, inputCls, Key, label, MemberDot } from './ui';
+import { useT } from '../i18n';
+import { getT } from '../i18n/runtime';
 
 export function splitwiseProblem(e: unknown): string {
-  if (!(e instanceof SplitwiseError)) return 'Could not read that file.';
+  const t = getT();
+  if (!(e instanceof SplitwiseError)) return t('list.unreadable');
   switch (e.code) {
     case 'not-splitwise':
-      return 'That is not a Splitwise spreadsheet export.';
+      return t('splitwise.not_splitwise');
     case 'people':
-      return `A group here holds up to ${MAX_IMPORT_PEOPLE} named people.`;
+      return t('splitwise.too_many', { count: MAX_IMPORT_PEOPLE });
     case 'sum':
-      return `Line ${e.line} does not add up to zero, so nothing was brought in.`;
+      return t('splitwise.bad_sum', { line: e.line ?? 0 });
     case 'totals':
-      return 'The balances do not match the totals in the file, so nothing was brought in.';
+      return t('splitwise.bad_totals');
     case 'empty':
-      return 'There is nothing to bring in from that file.';
+      return t('splitwise.empty');
     default:
-      return `Line ${e.line} could not be read, so nothing was brought in.`;
+      return t('splitwise.bad_line', { line: e.line ?? 0 });
   }
 }
 
 /** What the file holds, shown before a group is made from it. */
 export default function SplitwisePreview({ result, onClose }: { result: SplitwiseImport; onClose: () => void }) {
+  const t = useT();
   const revealRef = useRevealOnOpen();
   const importPayload = useGroupStore((s) => s.importPayload);
   const [name, setName] = useState(result.payload.name);
@@ -41,11 +45,11 @@ export default function SplitwisePreview({ result, onClose }: { result: Splitwis
   return (
     <div ref={revealRef} className="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
       <div>
-        <label className={label} htmlFor="splitwise-name">Group name</label>
+        <label className={label} htmlFor="splitwise-name">{t('list.group_name')}</label>
         <input id="splitwise-name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       <p className="text-sm text-slate-700 dark:text-slate-300">
-        Expenses: {result.expenses} · Payments: {result.payments}
+        {t('splitwise.counts', { expenses: result.expenses, payments: result.payments })}
       </p>
       <ul className="space-y-1 text-sm text-slate-700 dark:text-slate-300">
         {ledger.members.map((m) => {
@@ -53,29 +57,28 @@ export default function SplitwisePreview({ result, onClose }: { result: Splitwis
           return (
             <li key={m.id} className="flex flex-wrap justify-between gap-2">
               <MemberDot colour={m.colour} name={m.name} />
-              <span className="tabular">{owed.length ? owed.join(' · ') : 'All square'}</span>
+              <span className="tabular">{owed.length ? owed.join(' · ') : t('common.all_square')}</span>
             </li>
           );
         })}
       </ul>
       {result.severalPayers > 0 && (
         <p className="text-xs text-amber-700 dark:text-amber-400">
-          Entries with several payers: {result.severalPayers}. The file doesn't say who paid what, so only the amounts owed are
-          brought in. Balances match, total spent reads lower.
+          {t('splitwise.several', { count: result.severalPayers })}
         </p>
       )}
       {result.leftOut > 0 && (
-        <p className="text-xs text-slate-500 dark:text-slate-400">Left out because they change nobody's balance: {result.leftOut}.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{t('splitwise.left_out', { count: result.leftOut })}</p>
       )}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={btnPrimary} onClick={() => void create()}>
           <Key>
             <CheckIcon />
           </Key>
-          Create group
+          {t('list.create')}
         </button>
         <button type="button" className={btnQuiet} onClick={onClose}>
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </div>

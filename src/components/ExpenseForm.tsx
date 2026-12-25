@@ -2,9 +2,11 @@ import { useId, useMemo, useState } from 'react';
 import { useRevealOnOpen } from '@unisim/sdk';
 import type { EventId, ExpenseEvent, MemberEvent, SplitSpec } from '../lib/events';
 import { COMMON_CURRENCIES, currencyExponent, formatAmount, parseAmount, parsePercent, localToday } from '../lib/money';
+import { usesDecimalComma } from '../i18n/runtime';
 import { splitProblem } from '../lib/split';
 import { useGroupStore, type ExpenseFields } from '../stores/groupStore';
 import { btnPrimary, btnQuiet, card, CheckIcon, Key, inputCls, label, selectCls, MemberDot, usePrimaryClaim } from './ui';
+import { useT } from '../i18n';
 
 type Mode = 'even' | 'exact' | 'shares' | 'percent' | 'itemised';
 
@@ -31,6 +33,7 @@ export default function ExpenseForm({
   editing?: ExpenseEvent;
   onClose: () => void;
 }) {
+  const t = useT();
   // Opened by Add expense or Fine-tune: scroll the whole form on screen.
   const revealRef = useRevealOnOpen<HTMLElement>();
   const chargedId = useId();
@@ -91,7 +94,7 @@ export default function ExpenseForm({
       }
       return {
         mode: 'itemised',
-        items: items.map((i) => ({ label: i.label.trim() || 'Item', minor: parseAmount(i.amount, currency) ?? NaN, assignees: i.assignees })),
+        items: items.map((i) => ({ label: i.label.trim() || t('form.item_default'), minor: parseAmount(i.amount, currency) ?? NaN, assignees: i.assignees })),
         adjustments: adjustments.map((a) => ({
           kind: a.kind,
           minor: applySign(a.kind, parseAmount(a.amount, currency) ?? NaN),
@@ -101,7 +104,7 @@ export default function ExpenseForm({
     } catch {
       return null;
     }
-  }, [mode, participants, exactAmounts, weights, percents, items, adjustments, members, currency]);
+  }, [mode, participants, exactAmounts, weights, percents, items, adjustments, members, currency, t]);
 
   // Summed in basis points, as whole numbers: the split must reach exactly 10,000.
   const percentSum = mode === 'percent' ? members.reduce((a, m) => a + (parsePercent(percents[m.id] ?? '') ?? 0), 0) : 10_000;
@@ -122,15 +125,17 @@ export default function ExpenseForm({
   const problem =
     minor === null || minor <= 0
       ? amount.trim() === ''
-        ? 'Enter the amount.'
-        : `Not a valid ${currency} amount.`
+        ? t('form.enter_amount')
+        : t('form.bad_amount', { currency })
       : description.trim() === ''
-        ? 'Give it a description.'
+        ? t('form.need_description')
         : mode === 'percent' && percentSum !== 10_000
-          ? `Percentages add to ${percentSum / 100}%, not 100%, and the app won't guess who absorbs the difference.`
+          ? t('form.percent_off', { percent: t.num(percentSum / 100) })
           : split === null || hasNaN
-            ? 'Fill in every amount.'
-            : splitProblem(split, minor)?.replace(String(minor), formatAmount(minor, currency));
+            ? t('form.fill_all')
+            : split.mode === 'exact' && exactSum !== minor
+              ? t('form.exact_off', { sum: formatAmount(exactSum, currency), total: formatAmount(minor, currency) })
+              : splitProblem(split, minor);
 
   const chargedMinor = showCharged ? parseAmount(chargedAmount, chargedCurrency) : null;
   const chargedProblem = showCharged && (chargedMinor === null || chargedMinor <= 0 || chargedCurrency === currency);
@@ -165,34 +170,34 @@ export default function ExpenseForm({
   };
 
   const modeButtons: { id: Mode; title: string }[] = [
-    { id: 'even', title: 'Evenly' },
-    { id: 'exact', title: 'Exact amounts' },
-    { id: 'shares', title: 'Shares' },
-    { id: 'percent', title: 'Percent' },
-    { id: 'itemised', title: 'Item by item' },
+    { id: 'even', title: t('form.mode_even') },
+    { id: 'exact', title: t('form.mode_exact') },
+    { id: 'shares', title: t('form.mode_shares') },
+    { id: 'percent', title: t('form.mode_percent') },
+    { id: 'itemised', title: t('form.mode_itemised') },
   ];
 
   return (
     <section ref={revealRef} className={`${card} no-print space-y-4`}>
-      <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{editing ? 'Fine-tune expense' : 'Add an expense'}</h2>
+      <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{t(editing ? 'form.edit_title' : 'form.add_title')}</h2>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="min-w-0">
-          <label className={label}>Description</label>
-          <input className={inputCls} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Taxi from the airport" autoFocus />
+          <label className={label}>{t('form.description')}</label>
+          <input className={inputCls} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('form.description_placeholder')} autoFocus />
         </div>
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <div className="min-w-0">
-            <label className={label}>Amount</label>
-            <input className={`${inputCls} tabular`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="42.60" />
+            <label className={label}>{t('form.amount')}</label>
+            <input className={`${inputCls} tabular`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={usesDecimalComma() ? '42,60' : '42.60'} />
           </div>
           <div className="min-w-0">
-            <label className={label}>Currency</label>
+            <label className={label}>{t('form.currency')}</label>
             <CurrencySelect value={currency} onChange={setCurrency} />
           </div>
         </div>
         <div className="min-w-0">
-          <label className={label}>Paid by</label>
+          <label className={label}>{t('form.paid_by')}</label>
           <select className={`${selectCls} w-full`} value={payer} onChange={(e) => setPayer(e.target.value)}>
             {members.map((m) => (
               <option key={m.id} value={m.id}>
@@ -205,18 +210,18 @@ export default function ExpenseForm({
             shows, so half a narrow row is not enough for it. */}
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="min-w-0">
-            <label className={label}>Date</label>
+            <label className={label}>{t('form.date')}</label>
             <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div className="min-w-0">
-            <label className={label}>Category (optional)</label>
-            <input className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Food" />
+            <label className={label}>{t('form.category')}</label>
+            <input className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)} placeholder={t('form.category_placeholder')} />
           </div>
         </div>
       </div>
 
       <div>
-        <label className={label}>Split</label>
+        <label className={label}>{t('form.split')}</label>
         <div className="u-tabs">
           {modeButtons.map((m) => (
             <button key={m.id} type="button" onClick={() => setMode(m.id)} aria-pressed={mode === m.id} className="u-tab">
@@ -252,8 +257,7 @@ export default function ExpenseForm({
         <div className="grid gap-2 sm:grid-cols-2">
           {mode === 'exact' && (
             <p className="text-xs text-slate-500 sm:col-span-2 dark:text-slate-400">
-              Give each person their part of the bill — £20 for one, £15 for another. Include the person who paid if some of it was
-              theirs: it is recorded as their share, and they do not end up owing it to themselves.
+              {t('form.exact_hint')}
             </p>
           )}
           {members.map((m) => (
@@ -264,7 +268,7 @@ export default function ExpenseForm({
               <input
                 className={`${inputCls} tabular`}
                 inputMode="decimal"
-                placeholder={mode === 'exact' ? '0.00' : mode === 'percent' ? '%' : 'shares'}
+                placeholder={mode === 'exact' ? (usesDecimalComma() ? '0,00' : '0.00') : mode === 'percent' ? '%' : t('form.shares_placeholder')}
                 value={(mode === 'exact' ? exactAmounts : mode === 'shares' ? weights : percents)[m.id] ?? ''}
                 onChange={(e) => {
                   const v = e.target.value;
@@ -277,7 +281,7 @@ export default function ExpenseForm({
           ))}
           {mode === 'percent' && (
             <p className={`text-xs ${percentSum !== 10_000 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'}`}>
-              Total: {percentSum / 100}%
+              {t('form.total_percent', { percent: t.num(percentSum / 100) })}
             </p>
           )}
           {mode === 'exact' && (
@@ -302,21 +306,21 @@ export default function ExpenseForm({
 
       <div>
         <button type="button" className="text-xs font-medium text-slate-500 underline-offset-2 hover:underline dark:text-slate-400" onClick={() => setShowCharged((v) => !v)} aria-expanded={showCharged} aria-controls={chargedId}>
-          {showCharged ? '▾' : '▸'} Paid on a card in a different currency?
+          {showCharged ? '▾' : '▸'} {t('form.card_toggle')}
         </button>
         {showCharged && (
           <div id={chargedId} className="mt-2 grid grid-cols-[1fr_auto] gap-2 sm:max-w-sm">
             <div className="min-w-0">
-              <label className={label}>What the card was actually charged</label>
-              <input className={`${inputCls} tabular`} inputMode="decimal" value={chargedAmount} onChange={(e) => setChargedAmount(e.target.value)} placeholder="36.90" />
+              <label className={label}>{t('form.card_charged')}</label>
+              <input className={`${inputCls} tabular`} inputMode="decimal" value={chargedAmount} onChange={(e) => setChargedAmount(e.target.value)} placeholder={usesDecimalComma() ? '36,90' : '36.90'} />
             </div>
             <div className="min-w-0">
-              <label className={label}>In</label>
+              <label className={label}>{t('form.card_in')}</label>
               <CurrencySelect value={chargedCurrency} onChange={setChargedCurrency} />
             </div>
             <p className="col-span-2 text-xs text-slate-500 dark:text-slate-400">
-              The bill stays in {currency}; the implied rate is shown, never guessed.
-              {chargedMinor && minor ? ` (${formatAmount(chargedMinor, chargedCurrency)} for ${formatAmount(minor, currency)})` : ''}
+              {t('form.card_note', { currency })}
+              {chargedMinor && minor ? ` ${t('form.card_pair', { charged: formatAmount(chargedMinor, chargedCurrency), bill: formatAmount(minor, currency) })}` : ''}
             </p>
           </div>
         )}
@@ -325,8 +329,7 @@ export default function ExpenseForm({
       {!editing && (
         <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
           <input type="checkbox" checked={repeatMonthly} onChange={(e) => setRepeatMonthly(e.target.checked)} className="accent-orange-600" />
-          Repeat monthly on day {Math.min(28, Number(date.slice(8, 10)) || 1)} — this device will offer to add it each month, never
-          add it by itself
+          {t('form.repeat', { day: Math.min(28, Number(date.slice(8, 10)) || 1) })}
         </label>
       )}
 
@@ -334,15 +337,15 @@ export default function ExpenseForm({
         <p className="text-sm font-medium text-amber-700 dark:text-amber-400">{problem}</p>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button type="button" className={btnPrimary} disabled={!canSave} onClick={() => void onSave()}>
           <Key>
             <CheckIcon />
           </Key>
-          {editing ? 'Save changes' : 'Add expense'}
+          {t(editing ? 'common.save_changes' : 'group.add_expense')}
         </button>
         <button type="button" className={btnQuiet} onClick={onClose}>
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </section>
@@ -355,11 +358,11 @@ export default function ExpenseForm({
  * while doing it is how much is still unaccounted for.
  */
 function AllocationMeter({ allocated, total, currency }: { allocated: number; total: number | null; currency: string }) {
+  const t = useT();
   if (total === null || total <= 0) {
     return (
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        Allocated so far: <span className="tabular font-semibold">{formatAmount(allocated, currency)}</span>. Enter the bill total
-        above to see what is left.
+        {t('form.allocated_open', { amount: formatAmount(allocated, currency) })}
       </p>
     );
   }
@@ -375,11 +378,15 @@ function AllocationMeter({ allocated, total, currency }: { allocated: number; to
         />
       </div>
       <p className={`mt-1 text-xs ${tone}`}>
-        <span className="tabular font-semibold">{formatAmount(allocated, currency)}</span> of{' '}
-        <span className="tabular">{formatAmount(total, currency)}</span> allocated
-        {left > 0 && <> — <span className="tabular font-semibold">{formatAmount(left, currency)}</span> still to go</>}
-        {left < 0 && <> — <span className="tabular font-semibold">{formatAmount(-left, currency)}</span> over the total</>}
-        {left === 0 && <> — that's all of it ✓</>}
+        <span className="tabular">{t('form.allocated', { amount: formatAmount(allocated, currency), total: formatAmount(total, currency) })}</span>
+        {' · '}
+        <span className="tabular font-semibold">
+          {left > 0
+            ? t('form.to_go', { amount: formatAmount(left, currency) })
+            : left < 0
+              ? t('form.over', { amount: formatAmount(-left, currency) })
+              : t('form.all_of_it')}
+        </span>
       </p>
     </div>
   );
@@ -402,6 +409,7 @@ function ItemisedEditor({
   adjustments: AdjDraft[];
   setAdjustments: (fn: (v: AdjDraft[]) => AdjDraft[]) => void;
 }) {
+  const t = useT();
   const itemSum = items.reduce((a, i) => a + (parseAmount(i.amount, currency) ?? 0), 0);
   const adjSum = adjustments.reduce((a, j) => a + applySign(j.kind, parseAmount(j.amount, currency) ?? 0), 0);
   const diff = totalMinor !== null ? totalMinor - itemSum - adjSum : null;
@@ -413,24 +421,24 @@ function ItemisedEditor({
           <div className="flex gap-2">
             <input
               className={inputCls}
-              placeholder="Steak"
+              placeholder={t('form.item_placeholder')}
               value={item.label}
               onChange={(e) => setItems((v) => v.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))}
             />
             <input
               className={`${inputCls} tabular shrink-0 grow-0 basis-24 sm:basis-28`}
               inputMode="decimal"
-              placeholder="0.00"
+              placeholder={usesDecimalComma() ? '0,00' : '0.00'}
               value={item.amount}
               onChange={(e) => setItems((v) => v.map((x, i) => (i === idx ? { ...x, amount: e.target.value } : x)))}
             />
             <button
               type="button"
               className="shrink-0 text-slate-400 hover:text-red-600"
-              aria-label="Remove item"
+              aria-label={t('form.remove_item')}
               onClick={() => setItems((v) => v.filter((_, i) => i !== idx))}
             >
-              ✕
+              ×
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -458,13 +466,13 @@ function ItemisedEditor({
               );
             })}
             {item.assignees.length === 0 && (
-              <span className="text-xs text-amber-700 dark:text-amber-400">Who had this? Unassigned items are an error, not “everyone”.</span>
+              <span className="text-xs text-amber-700 dark:text-amber-400">{t('form.unassigned')}</span>
             )}
           </div>
         </div>
       ))}
       <button type="button" className="text-sm font-medium text-orange-700 hover:underline dark:text-orange-400" onClick={() => setItems((v) => [...v, { label: '', amount: '', assignees: [] }])}>
-        + Add item
+        {t('form.add_item')}
       </button>
 
       {adjustments.map((adj, idx) => (
@@ -474,15 +482,15 @@ function ItemisedEditor({
             value={adj.kind}
             onChange={(e) => setAdjustments((v) => v.map((x, i) => (i === idx ? { ...x, kind: e.target.value as AdjDraft['kind'] } : x)))}
           >
-            <option value="tax">Tax</option>
-            <option value="tip">Tip</option>
-            <option value="service">Service charge</option>
-            <option value="discount">Discount</option>
+            <option value="tax">{t('form.tax')}</option>
+            <option value="tip">{t('form.tip')}</option>
+            <option value="service">{t('form.service')}</option>
+            <option value="discount">{t('form.discount')}</option>
           </select>
           <input
             className={`${inputCls} tabular shrink-0 grow-0 basis-24 sm:basis-28`}
             inputMode="decimal"
-            placeholder="0.00"
+            placeholder={usesDecimalComma() ? '0,00' : '0.00'}
             value={adj.amount}
             onChange={(e) => setAdjustments((v) => v.map((x, i) => (i === idx ? { ...x, amount: e.target.value } : x)))}
           />
@@ -491,16 +499,16 @@ function ItemisedEditor({
             value={typeof adj.alloc === 'string' ? adj.alloc : adj.alloc}
             onChange={(e) => setAdjustments((v) => v.map((x, i) => (i === idx ? { ...x, alloc: e.target.value as AdjDraft['alloc'] } : x)))}
           >
-            <option value="prorata">split in proportion</option>
-            <option value="even">split evenly</option>
+            <option value="prorata">{t('form.prorata')}</option>
+            <option value="even">{t('form.even')}</option>
             {members.map((m) => (
               <option key={m.id} value={m.id}>
-                paid by {m.name} alone
+                {t('form.alone', { name: m.name })}
               </option>
             ))}
           </select>
-          <button type="button" className="shrink-0 text-slate-400 hover:text-red-600" aria-label="Remove adjustment" onClick={() => setAdjustments((v) => v.filter((_, i) => i !== idx))}>
-            ✕
+          <button type="button" className="shrink-0 text-slate-400 hover:text-red-600" aria-label={t('form.remove_adjustment')} onClick={() => setAdjustments((v) => v.filter((_, i) => i !== idx))}>
+            ×
           </button>
         </div>
       ))}
@@ -509,13 +517,12 @@ function ItemisedEditor({
         className="text-sm font-medium text-orange-700 hover:underline dark:text-orange-400"
         onClick={() => setAdjustments((v) => [...v, { kind: 'tip', amount: '', alloc: 'prorata' }])}
       >
-        + Add tax / tip / service / discount
+        {t('form.add_adjustment')}
       </button>
 
       {diff !== null && diff !== 0 && (
         <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
-          Items + adjustments are {formatAmount(Math.abs(diff), currency)} {diff > 0 ? 'short of' : 'over'} the bill total. The app won't
-          add a “rounding” line for you — fix the total or the items.
+          {t(diff > 0 ? 'form.short' : 'form.long', { amount: formatAmount(Math.abs(diff), currency) })}
         </p>
       )}
     </div>
@@ -544,7 +551,8 @@ function minorToText(minor: number, currency: string): string {
   const exp = currencyExponent(currency);
   const abs = Math.abs(minor);
   const s = exp === 0 ? String(abs) : `${Math.floor(abs / 10 ** exp)}.${String(abs % 10 ** exp).padStart(exp, '0')}`;
-  return minor < 0 ? `-${s}` : s;
+  const shown = usesDecimalComma() ? s.replace('.', ',') : s;
+  return minor < 0 ? `-${shown}` : shown;
 }
 
 function initialMode(split?: SplitSpec): Mode {
@@ -572,7 +580,7 @@ function initialPercents(editing?: ExpenseEvent): Record<EventId, string> {
   if (editing?.split.mode !== 'shares') return {};
   const sum = editing.split.shares.reduce((a, s) => a + s.weight, 0);
   if (sum !== 10_000) return {};
-  return Object.fromEntries(editing.split.shares.map((s) => [s.member, String(s.weight / 100)]));
+  return Object.fromEntries(editing.split.shares.map((s) => [s.member, String(s.weight / 100).replace('.', usesDecimalComma() ? ',' : '.')]));
 }
 
 function initialItems(editing?: ExpenseEvent): ItemDraft[] {

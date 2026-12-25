@@ -27,6 +27,8 @@ Live at **[opensource.unisim.co.uk/palspayin](https://opensource.unisim.co.uk/pa
   the fewest possible"*, falling back honestly above the measured limit. By
   default it prefers a plan where nobody pays someone they never owed, even
   when that costs one extra transfer.
+- **Eight languages**: English, French, Spanish, Italian, German, Portuguese
+  (Portugal and Brazil) and Turkish.
 - **Bring a group over from Splitwise** — open the spreadsheet Splitwise
   exports. Balances come out exactly as the file ends, or nothing is brought in.
 - **Send the settle-up as one message** — balances, who pays whom, and pay

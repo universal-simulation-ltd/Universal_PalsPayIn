@@ -15,12 +15,14 @@ import ShareView from './ShareView';
 import MembersEditor from './MembersEditor';
 import { GroupRail } from './StatsRail';
 import { btnGhost, btnPrimary, btnQuiet, Key, PlusIcon, PrimaryClaimProvider } from './ui';
+import { useT } from '../i18n';
 
 type Tab = 'entries' | 'balances' | 'settle' | 'share';
 
 const SYNC_INTERVAL_MS = 30_000;
 
 export default function GroupView({ groupId }: { groupId: string }) {
+  const t = useT();
   const group = useGroupStore((s) => s.groups.find((g) => g.groupId === groupId));
   const syncNow = useGroupStore((s) => s.syncNow);
   const [tab, setTab] = useState<Tab>('entries');
@@ -54,10 +56,10 @@ export default function GroupView({ groupId }: { groupId: string }) {
 
   // `short`: the label in the phone dock, where four tabs share one row.
   const tabs: { id: Tab; title: string; short?: string }[] = [
-    { id: 'entries', title: 'Expenses' },
-    { id: 'balances', title: 'Balances' },
-    { id: 'settle', title: 'Settle up' },
-    { id: 'share', title: 'Share & sync', short: 'Share' },
+    { id: 'entries', title: t('group.tab_entries') },
+    { id: 'balances', title: t('group.tab_balances') },
+    { id: 'settle', title: t('group.tab_settle') },
+    { id: 'share', title: t('group.tab_share'), short: t('group.tab_share_short') },
   ];
 
   return (
@@ -73,7 +75,7 @@ export default function GroupView({ groupId }: { groupId: string }) {
               aria-controls={membersId}
               className="mt-0.5 text-xs font-medium text-slate-500 underline-offset-2 hover:underline dark:text-slate-400"
             >
-              {eff.members.length} people {showMembers ? '▴' : '▾'}
+              {t.plural('common.people', eff.members.length)} {showMembers ? '▴' : '▾'}
             </button>
           </div>
           <div className="no-print flex flex-wrap gap-2">
@@ -82,18 +84,17 @@ export default function GroupView({ groupId }: { groupId: string }) {
               <Key>
                 <PlusIcon />
               </Key>
-              Add expense
+              {t('group.add_expense')}
             </button>
             <button type="button" className={btnGhost} onClick={() => setAdding('payment')}>
-              Record a payment
+              {t('group.record_payment')}
             </button>
           </div>
         </header>
 
         {bal.corruptCurrencies.length > 0 && (
           <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-            Something is wrong: the {bal.corruptCurrencies.join(', ')} balances do not sum to zero, which should be impossible.
-            This ledger may be corrupt — check the history rather than trusting the numbers below.
+            {t('group.corrupt', { currencies: bal.corruptCurrencies.join(', ') })}
           </div>
         )}
 
@@ -123,21 +124,21 @@ export default function GroupView({ groupId }: { groupId: string }) {
                 replaced the two-up grid, which was there so no tab hid behind a
                 sideways scroll. From 768px up: four equal columns, as before. */}
             <nav className="u-tabs u-tabs--dock no-print w-full md:grid md:grid-cols-4">
-              {tabs.map((t) => (
+              {tabs.map((x) => (
                 <button
-                  key={t.id}
+                  key={x.id}
                   type="button"
-                  onClick={() => setTab(t.id)}
-                  aria-pressed={tab === t.id}
+                  onClick={() => setTab(x.id)}
+                  aria-pressed={tab === x.id}
                   className="u-tab min-w-0 justify-center"
                 >
-                  {t.short ? (
+                  {x.short ? (
                     <>
-                      <span className="md:hidden">{t.short}</span>
-                      <span className="max-md:hidden">{t.title}</span>
+                      <span className="md:hidden">{x.short}</span>
+                      <span className="max-md:hidden">{x.title}</span>
                     </>
                   ) : (
-                    t.title
+                    x.title
                   )}
                 </button>
               ))}
@@ -165,20 +166,23 @@ export default function GroupView({ groupId }: { groupId: string }) {
  * hunt through the Share tab.
  */
 function ExampleBanner({ groupId }: { groupId: string }) {
+  const t = useT();
   const removeGroup = useGroupStore((s) => s.removeGroup);
   return (
     <div className="no-print flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-300 border-dashed bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
       <p className="max-w-3xl">
-        <strong className="font-semibold">This is an example</strong> — Sam, Alex and Jo away for the weekend. The dinner is split{' '}
-        <em>item by item</em>, so everyone pays for what they ate and the service charge follows those amounts; the reservation fee is
-        split <em>evenly</em>, because that one really is the same for everybody. Change anything you like, or bin it and start your own.
+        {t.rich('group.example_banner', {
+          lead: <strong className="font-semibold">{t('group.example_lead')}</strong>,
+          items: <em>{t('group.example_items')}</em>,
+          evenly: <em>{t('group.example_evenly')}</em>,
+        })}
       </p>
       <button
         type="button"
         onClick={() => void removeGroup(groupId)}
         className={`${btnGhost} u-btn--sm shrink-0`}
       >
-        Delete example
+        {t('group.delete_example')}
       </button>
     </div>
   );
@@ -190,6 +194,7 @@ function ExampleBanner({ groupId }: { groupId: string }) {
  * add it, the duplicate-suspicion prompt catches it at merge — by design.
  */
 function RecurringNudges() {
+  const t = useT();
   const activeId = useGroupStore((s) => s.activeId);
   const group = useGroupStore((s) => s.groups.find((g) => g.groupId === s.activeId));
   const addOccurrence = useGroupStore((s) => s.addOccurrence);
@@ -197,33 +202,33 @@ function RecurringNudges() {
   if (!activeId || !group?.recurring?.length) return null;
   const today = localToday();
   const due = group.recurring
-    .map((t) => ({ t, due: dueOccurrence(t, today) }))
-    .filter((x): x is { t: RecurringTemplate; due: string } => x.due !== null);
+    .map((r) => ({ r, due: dueOccurrence(r, today) }))
+    .filter((x): x is { r: RecurringTemplate; due: string } => x.due !== null);
   if (due.length === 0) return null;
   return (
     <div className="no-print space-y-2">
-      {due.map(({ t, due: dueDate }) => (
+      {due.map(({ r, due: dueDate }) => (
         <div
-          key={t.id}
+          key={r.id}
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900 dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-200"
         >
           <span>
-            <strong>{t.description}</strong> ({formatAmount(t.minor, t.currency)}, monthly on day {t.dayOfMonth}) is due for {dueDate}.
+            {t.rich('group.due', { description: <strong>{r.description}</strong> }, { amount: formatAmount(r.minor, r.currency), day: r.dayOfMonth, date: dueDate })}
           </span>
           <span className="flex gap-2">
             <button
               type="button"
               className={`${btnGhost} u-btn--sm`}
-              onClick={() => void addOccurrence(t.id, dueDate)}
+              onClick={() => void addOccurrence(r.id, dueDate)}
             >
-              Add it
+              {t('group.due_add')}
             </button>
             <button
               type="button"
               className={`${btnQuiet} u-btn--sm`}
-              onClick={() => void skipOccurrence(t.id, dueDate)}
+              onClick={() => void skipOccurrence(r.id, dueDate)}
             >
-              Skip this month
+              {t('group.due_skip')}
             </button>
           </span>
         </div>

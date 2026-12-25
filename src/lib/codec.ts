@@ -11,6 +11,7 @@ import type {
   MemberEvent, PaymentEvent, SplitSpec, VoidEvent,
 } from './events';
 import { bankAccountFilled } from './events';
+import { getT } from '../i18n/runtime';
 
 const MAGIC = [0x55, 0x50, 0x31]; // "UP1"
 // v1 → launch format. v2 (same day) → member bodies carry structured payment
@@ -629,16 +630,22 @@ export function exportJson(group: Pick<Group, 'groupId' | 'name' | 'events'>): s
 }
 
 export function importJson(text: string): Pick<Group, 'groupId' | 'name' | 'events'> {
-  const parsed = JSON.parse(text) as { format?: string; version?: number; groupId?: string; name?: string; events?: LedgerEvent[] };
-  if (parsed.format !== 'palspayin-ledger' || !Array.isArray(parsed.events)) {
-    throw new Error('Not a PalsPayIn ledger file');
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error(getT()('errors.not_ledger'));
   }
-  if ((parsed.version ?? 1) > 1) throw new Error('This file was made by a newer version of the app');
-  if (!parsed.groupId || !/^[0-9a-f]{32}$/.test(parsed.groupId)) throw new Error('Ledger file has no valid group id');
+  const parsed = json as { format?: string; version?: number; groupId?: string; name?: string; events?: LedgerEvent[] };
+  if (parsed.format !== 'palspayin-ledger' || !Array.isArray(parsed.events)) {
+    throw new Error(getT()('errors.not_ledger'));
+  }
+  if ((parsed.version ?? 1) > 1) throw new Error(getT()('errors.newer'));
+  if (!parsed.groupId || !/^[0-9a-f]{32}$/.test(parsed.groupId)) throw new Error(getT()('errors.bad_file'));
   for (const e of parsed.events) {
     if (!e || typeof e !== 'object' || !/^[0-9a-f]{12}$/.test(e.id ?? '') || typeof e.kind !== 'string') {
-      throw new Error('Ledger file contains a malformed event');
+      throw new Error(getT()('errors.bad_file'));
     }
   }
-  return { groupId: parsed.groupId, name: parsed.name ?? 'Imported group', events: parsed.events };
+  return { groupId: parsed.groupId, name: parsed.name ?? getT()('notices.imported_group'), events: parsed.events };
 }

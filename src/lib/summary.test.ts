@@ -29,7 +29,7 @@ describe('settlement message', () => {
     const { ledger, bal, plan } = scenario();
     const msg = settlementMessage({ groupName: 'Weekend away', ledger, bal, plan, includePayDetails: false });
 
-    expect(msg).toContain('Hi everyone, here\'s where we stand on Weekend away.');
+    expect(msg).toContain('Hi everyone, here’s where we stand on Weekend away.');
     expect(msg).toContain('Total spent: £42.60');
     expect(msg).toContain('James is owed £28.40');
     expect(msg).toContain('John owes £14.20');
@@ -68,7 +68,7 @@ describe('settlement message', () => {
   it('says so plainly when there is nothing to settle', () => {
     const { ledger, bal } = scenario();
     const msg = settlementMessage({ groupName: 'Weekend away', ledger, bal, plan: [], includePayDetails: false });
-    expect(msg).toContain('All square — nothing to settle.');
+    expect(msg).toContain('All square, nothing to settle.');
   });
 
   it('appends the payee\'s own details only when asked, and only for people being paid', () => {

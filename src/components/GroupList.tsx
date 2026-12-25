@@ -10,8 +10,10 @@ import { groupStats, portfolioStats, type GroupStats } from '../lib/stats';
 import type { StoredGroup } from '../lib/store';
 import { EmptyRail, PortfolioRail } from './StatsRail';
 import { BinIcon, btnDanger, btnGhost, btnPrimary, btnQuiet, card, inputCls, Key, label, orbitCard, PlusIcon, UploadIcon } from './ui';
+import { useT, type Translator } from '../i18n';
 
 export default function GroupList() {
+  const t = useT();
   const groups = useGroupStore((s) => s.groups);
   const open = useGroupStore((s) => s.open);
   const createGroup = useGroupStore((s) => s.createGroup);
@@ -61,7 +63,7 @@ export default function GroupList() {
   const confirmBulkDelete = (_message: string, n: number) => {
     const picked = groups.filter((g) => sel.has(g.groupId));
     const synced = picked.filter((g) => g.relayEnabled).length;
-    return phoneConfirm({ message: bulkDeleteMessage(n, synced), confirmLabel: 'Delete', danger: true });
+    return phoneConfirm({ message: bulkDeleteMessage(t, n, synced), confirmLabel: t('common.delete'), danger: true });
   };
   const deleteGroups = async (ids: string[]) => {
     if (confirmDelete && ids.includes(confirmDelete)) setConfirmDelete(null);
@@ -81,7 +83,7 @@ export default function GroupList() {
     try {
       await importFile(await file.text());
     } catch (e) {
-      setImportError(e instanceof Error ? e.message : 'Could not read that file.');
+      setImportError(e instanceof Error ? e.message : t('list.unreadable'));
     }
   };
 
@@ -96,11 +98,11 @@ export default function GroupList() {
   };
 
   const splitwiseButton = (
-    <button type="button" className={btnGhost} onClick={splitwisePicker.open} title="Open the .csv that Splitwise’s “Export as spreadsheet” saves">
+    <button type="button" className={btnGhost} onClick={splitwisePicker.open} title={t('splitwise.button_tip')}>
       <Key>
         <UploadIcon />
       </Key>
-      Bring in from Splitwise…
+      {t('splitwise.button')}
     </button>
   );
 
@@ -112,42 +114,42 @@ export default function GroupList() {
             <Key>
               <PlusIcon />
             </Key>
-            New group
+            {t('list.new_group')}
           </button>
           <button type="button" className={btnGhost} onClick={importPicker.open}>
             <Key>
               <UploadIcon />
             </Key>
-            Import a ledger file…
+            {t('list.import_file')}
           </button>
           {splitwiseButton}
           <button type="button" className={btnGhost} onClick={() => void loadExample()}>
-            Load an example
+            {t('list.load_example')}
           </button>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Got a share link instead? Just open it — it lands here by itself.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t('list.link_hint')}</p>
         </div>
       ) : (
         <div ref={revealRef} className="space-y-4">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">New group</h2>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{t('list.new_group')}</h2>
           <div>
             <label className={label} htmlFor="group-name">
-              Group name
+              {t('list.group_name')}
             </label>
-            <input id="group-name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Weekend away" autoFocus />
+            <input id="group-name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('list.group_name_placeholder')} autoFocus />
           </div>
           <div>
             <label className={label} htmlFor="group-members">
-              Who's in it? (comma-separated — just names, no emails, no accounts)
+              {t('list.members_label')}
             </label>
             <input
               id="group-members"
               className={inputCls}
               value={members}
               onChange={(e) => setMembers(e.target.value)}
-              placeholder="Sam, Alex, Jo"
+              placeholder={t('list.members_placeholder')}
             />
             {members.trim() !== '' && memberNames.length < 2 && (
-              <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">A split needs at least two people.</p>
+              <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t('list.need_two')}</p>
             )}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -155,32 +157,24 @@ export default function GroupList() {
               <Key>
                 <PlusIcon />
               </Key>
-              Create group
+              {t('list.create')}
             </button>
             {groups.length > 0 && (
               <button type="button" className={btnQuiet} onClick={() => setCreating(false)}>
-                Cancel
+                {t('common.cancel')}
               </button>
             )}
             <button type="button" className={btnGhost} onClick={importPicker.open}>
               <Key>
                 <UploadIcon />
               </Key>
-              Import a ledger file…
+              {t('list.import_file')}
             </button>
             {splitwiseButton}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Not sure how a split should look?{' '}
-            <button
-              type="button"
-              onClick={() => void loadExample()}
-              className="font-semibold text-orange-700 underline underline-offset-2 hover:text-orange-800 dark:text-orange-400 dark:hover:text-orange-300"
-            >
-              Load an example
-            </button>{' '}
-            — a worked dinner-and-booking weekend for three you can poke at, then delete.
-          </p>
+          <button type="button" className={btnQuiet} onClick={() => void loadExample()}>
+            {t('list.load_example')}
+          </button>
         </div>
       )}
       {importError && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{importError}</p>}
@@ -195,10 +189,9 @@ export default function GroupList() {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Split bills with friends</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{t('list.title')}</h1>
         <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-400">
-          Log who paid for what, split it evenly, exactly, by shares or item by item, and settle up in the fewest transfers.
-          Everything stays in this browser unless you share it. No account, no ads — and the app <strong>never moves money</strong>.
+          {t.rich('list.intro', { never: <strong>{t('list.never_moves')}</strong> })}
         </p>
       </header>
 
@@ -217,7 +210,7 @@ export default function GroupList() {
               <SelectionBar
                 sel={sel}
                 className="no-print"
-                noun={{ one: 'group', other: 'groups' }}
+                noun={{ one: t('list.noun_one'), other: t('list.noun_other') }}
                 confirm={confirmBulkDelete}
                 onDelete={deleteGroups}
               />
@@ -279,6 +272,7 @@ function GroupCard({
   onOpen: () => void;
   onDelete: () => void;
 }) {
+  const t = useT();
   const entries = stats.expenses + stats.payments;
   const outstanding = stats.totals.filter((t) => t.owed > 0);
   return (
@@ -299,20 +293,20 @@ function GroupCard({
           <h2 className="truncate text-base font-semibold text-slate-900 dark:text-slate-100">{group.name}</h2>
           {group.relayEnabled && (
             <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
-              encrypted sync on
+              {t('list.sync_on')}
             </span>
           )}
         </div>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {stats.members} {stats.members === 1 ? 'person' : 'people'} · {entries} {entries === 1 ? 'entry' : 'entries'}
+          {t.plural('common.people', stats.members)} · {t.plural('common.entries', entries)}
         </p>
         {entries > 0 && (
           <p className="mt-2 text-sm font-semibold tabular-nums">
             {outstanding.length === 0 ? (
-              <span className="text-emerald-700 dark:text-emerald-400">All square</span>
+              <span className="text-emerald-700 dark:text-emerald-400">{t('common.all_square')}</span>
             ) : (
               <span className="text-orange-700 dark:text-orange-400">
-                {outstanding.map((t) => formatAmount(t.owed, t.currency)).join(' · ')} still owed
+                {t('list.still_owed', { amount: outstanding.map((o) => formatAmount(o.owed, o.currency)).join(' · ') })}
               </span>
             )}
           </p>
@@ -323,16 +317,16 @@ function GroupCard({
         className="no-print absolute left-4 top-[1.15rem] sm:left-5 sm:top-[1.4rem]"
         checked={sel.has(group.groupId)}
         onChange={() => sel.toggle(group.groupId)}
-        label={`Select ${group.name}`}
+        label={t('list.select', { name: group.name })}
       />
       <button
         type="button"
         onClick={onDelete}
-        aria-label={`Delete ${group.name}`}
-        title={`Delete ${group.name}`}
+        aria-label={t('list.delete_name', { name: group.name })}
+        title={t('list.delete_name', { name: group.name })}
         className="no-print absolute right-2 top-2 rounded-lg px-2 py-1 text-sm font-semibold leading-none text-slate-400 transition hover:bg-red-50 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:text-slate-500 dark:hover:bg-red-950 dark:hover:text-red-400"
       >
-        ✕
+        ×
       </button>
     </div>
   );
@@ -342,16 +336,12 @@ function GroupCard({
  * The question before deleting several groups: the same two sentences as one
  * group's own confirmation, chosen by whether the groups sync.
  */
-function bulkDeleteMessage(n: number, synced: number): string {
-  const head = `Delete ${n} ${n === 1 ? 'group' : 'groups'} from this device?`;
-  const syncedLine = 'The synced copy and everyone else’s copies are untouched — re-open the join link to get it back.';
-  const localLine = 'This copy is the only one, unless you have shared a link or saved the ledger file. It cannot be undone.';
-  if (synced === n) return `${head} ${n === 1 ? syncedLine : 'They sync, so the synced copies and everyone else’s copies are untouched — re-open a join link to get one back.'}`;
-  if (synced === 0) return `${head} ${n === 1 ? localLine : 'These copies are the only ones, unless you have shared a link or saved the ledger file. It cannot be undone.'}`;
-  return (
-    `${head} ${synced} of them ${synced === 1 ? 'syncs' : 'sync'}: ${synced === 1 ? 'its' : 'their'} synced ${synced === 1 ? 'copy and everyone else’s copies are' : 'copies and everyone else’s are'} untouched — re-open the join link to get ${synced === 1 ? 'it' : 'one'} back. ` +
-    `For the ${n - synced === 1 ? 'other one' : `other ${n - synced}`}, this device has the only copy unless you have shared a link or saved the ledger file, and that cannot be undone.`
-  );
+function bulkDeleteMessage(t: Translator, n: number, synced: number): string {
+  const head = t.plural('list.bulk_question', n);
+  if (n === 1) return `${head} ${t(synced ? 'list.delete_synced' : 'list.delete_local')}`;
+  if (synced === n) return `${head} ${t('list.bulk_synced')}`;
+  if (synced === 0) return `${head} ${t('list.bulk_local')}`;
+  return `${head} ${t('list.bulk_mixed', { synced, local: n - synced })}`;
 }
 
 /**
@@ -360,25 +350,24 @@ function bulkDeleteMessage(n: number, synced: number): string {
  * sentence that matters differs per group — whether anyone else still has it.
  */
 function DeleteConfirm({ group, onConfirm, onCancel }: { group: StoredGroup; onConfirm: () => void; onCancel: () => void }) {
+  const t = useT();
   return (
     <div className={`${card} h-full border-red-300 dark:border-red-900`}>
       <p className="text-sm text-slate-700 dark:text-slate-300">
-        Delete <strong className="font-semibold">{group.name}</strong> from this device?
+        {t.rich('list.delete_question', { name: <strong className="font-semibold">{group.name}</strong> })}
       </p>
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-        {group.relayEnabled
-          ? 'The synced copy and everyone else’s copies are untouched — re-open the join link to get it back.'
-          : 'This copy is the only one, unless you have shared a link or saved the ledger file. It cannot be undone.'}
+        {t(group.relayEnabled ? 'list.delete_synced' : 'list.delete_local')}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={btnDanger} onClick={onConfirm} autoFocus>
           <Key>
             <BinIcon />
           </Key>
-          Delete
+          {t('common.delete')}
         </button>
         <button type="button" className={btnQuiet} onClick={onCancel}>
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </div>

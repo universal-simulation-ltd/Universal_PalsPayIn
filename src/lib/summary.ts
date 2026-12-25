@@ -14,6 +14,7 @@ import { PAY_METHODS, offersMethod } from './events';
 import { formatAmount } from './money';
 import { bankDetailsText, cleanHandle, paypalLink } from './paylinks';
 import type { Transfer } from './settle';
+import { getT } from '../i18n/runtime';
 
 export interface SummaryOptions {
   groupName: string;
@@ -25,26 +26,21 @@ export interface SummaryOptions {
   includePayDetails: boolean;
 }
 
-const METHOD_LABEL: Record<(typeof PAY_METHODS)[number], string> = {
-  cash: 'cash',
-  bank: 'a bank transfer',
-  paypal: 'PayPal',
-  monzo: 'Monzo',
-  revolut: 'Revolut',
-};
+const BRAND = { paypal: 'PayPal', monzo: 'Monzo', revolut: 'Revolut' } as const;
 
 /** "a, b or c" — an Oxford-comma-free list, because it is being spoken to friends. */
 function orList(parts: string[]): string {
   if (parts.length <= 1) return parts[0] ?? '';
-  return `${parts.slice(0, -1).join(', ')} or ${parts[parts.length - 1]}`;
+  return getT()('msg.or', { list: parts.slice(0, -1).join(', '), last: parts[parts.length - 1] });
 }
 
 export function settlementMessage(opts: SummaryOptions): string {
   const { groupName, ledger, bal, plan, includePayDetails } = opts;
-  const nameOf = (id: EventId) => ledger.members.find((m) => m.id === id)?.name ?? 'someone';
+  const t = getT();
+  const nameOf = (id: EventId) => ledger.members.find((m) => m.id === id)?.name ?? t('common.someone');
   const handlesOf = (id: EventId) => ledger.members.find((m) => m.id === id)?.handles;
 
-  const lines: string[] = [`Hi everyone, here's where we stand on ${groupName}.`];
+  const lines: string[] = [t('msg.hello', { group: groupName })];
 
   // Totals and balances, per currency — the app never nets across currencies
   // and neither does the message.
@@ -56,24 +52,24 @@ export function settlementMessage(opts: SummaryOptions): string {
   const currencies = [...new Set([...spent.keys(), ...bal.nets.keys()])].sort();
   for (const currency of currencies) {
     lines.push('');
-    lines.push(`Total spent: ${formatAmount(spent.get(currency) ?? 0, currency)}`);
+    lines.push(t('msg.total', { amount: formatAmount(spent.get(currency) ?? 0, currency) }));
     const nets = [...(bal.nets.get(currency)?.entries() ?? [])].sort((a, b) => b[1] - a[1]);
     for (const [member, net] of nets) {
       if (net === 0) continue;
-      lines.push(net > 0 ? `${nameOf(member)} is owed ${formatAmount(net, currency)}` : `${nameOf(member)} owes ${formatAmount(-net, currency)}`);
+      lines.push(t(net > 0 ? 'msg.is_owed' : 'msg.owes', { name: nameOf(member), amount: formatAmount(Math.abs(net), currency) }));
     }
   }
 
   if (plan.length === 0) {
     lines.push('');
-    lines.push('All square — nothing to settle.');
+    lines.push(t('msg.square'));
   } else {
     lines.push('');
-    lines.push(plan.length === 1 ? 'To settle up:' : `To settle up in ${plan.length} transfers:`);
-    for (const t of plan) {
-      lines.push(`- ${nameOf(t.from)} pays ${nameOf(t.to)} ${formatAmount(t.minor, t.currency)}`);
+    lines.push(t.plural('msg.to_settle', plan.length));
+    for (const x of plan) {
+      lines.push(t('msg.line', { from: nameOf(x.from), to: nameOf(x.to), amount: formatAmount(x.minor, x.currency) }));
       // Under the line it belongs to, with that line's amount where PayPal can take it.
-      const paypal = includePayDetails ? paypalLink(handlesOf(t.to)?.paypal ?? '', t.minor, t.currency) : null;
+      const paypal = includePayDetails ? paypalLink(handlesOf(x.to)?.paypal ?? '', x.minor, x.currency) : null;
       if (paypal) lines.push(`  ${paypal.url}`);
     }
 
@@ -82,7 +78,7 @@ export function settlementMessage(opts: SummaryOptions): string {
       // plan, so whoever owes money reads their payee's details near the line
       // that named them.
       const payees: EventId[] = [];
-      for (const t of plan) if (!payees.includes(t.to)) payees.push(t.to);
+      for (const x of plan) if (!payees.includes(x.to)) payees.push(x.to);
       for (const payee of payees) {
         const block = payDetailsBlock(nameOf(payee), handlesOf(payee), { paypalAbove: true });
         if (block) {
@@ -94,7 +90,7 @@ export function settlementMessage(opts: SummaryOptions): string {
   }
 
   lines.push('');
-  lines.push("(Sent from Universal PalsPayIn — it's a record of who owes what. It never moves money.)");
+  lines.push(t('msg.footer'));
   return lines.join('\n');
 }
 
@@ -105,15 +101,16 @@ export function payDetailsBlock(name: string, handles: MemberHandles | undefined
   // PayPal alone, already linked under its transfer, needs no paragraph of its own.
   if (opts?.paypalAbove && offered.length === 1 && offered[0] === 'paypal') return null;
 
+  const t = getT();
   const described = offered.map((m) => {
-    if (m === 'paypal' && opts?.paypalAbove) return 'PayPal (link above)';
+    if (m === 'paypal' && opts?.paypalAbove) return t('msg.paypal_above');
     if (m === 'paypal' || m === 'monzo' || m === 'revolut') {
-      return `${METHOD_LABEL[m]} (https://${m}.me/${encodeURIComponent(cleanHandle(handles?.[m] ?? ''))})`;
+      return `${BRAND[m]} (https://${m}.me/${encodeURIComponent(cleanHandle(handles?.[m] ?? ''))})`;
     }
-    return METHOD_LABEL[m];
+    return m === 'cash' ? t('msg.cash') : m === 'bank' ? t('msg.bank') : BRAND[m];
   });
 
-  const out = [`Paying ${name}: ${orList(described)}.`];
+  const out = [t('msg.paying', { name, methods: orList(described) })];
   const bank = offered.includes('bank') ? bankDetailsText(handles) : null;
   if (bank) out.push(...bank.split('\n').map((l) => `  ${l}`));
   return out;

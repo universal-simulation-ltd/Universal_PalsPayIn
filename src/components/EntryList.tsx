@@ -8,8 +8,10 @@ import { useGroupStore } from '../stores/groupStore';
 import ExpenseForm from './ExpenseForm';
 import PaymentForm from './PaymentForm';
 import { card, emptyFrame, keyCard, MemberDot } from './ui';
+import { useT, type Translator } from '../i18n';
 
 export default function EntryList({ group, ledger }: { group: StoredGroup; ledger: EffectiveLedger }) {
+  const t = useT();
   const voidEntry = useGroupStore((s) => s.voidEntry);
   const voidEntries = useGroupStore((s) => s.voidEntries);
   const [editingId, setEditingId] = useState<EventId | null>(null);
@@ -17,7 +19,7 @@ export default function EntryList({ group, ledger }: { group: StoredGroup; ledge
   const [confirmVoid, setConfirmVoid] = useState<EventId | null>(null);
   const foldId = useId();
 
-  const nameOf = (id: EventId) => ledger.members.find((m) => m.id === id)?.name ?? 'someone';
+  const nameOf = (id: EventId) => ledger.members.find((m) => m.id === id)?.name ?? t('common.someone');
   const memberOf = (id: EventId) => ledger.members.find((m) => m.id === id);
   const entries = [...ledger.entries].reverse(); // newest first
   // Select several, then remove them together. Opening balances are not an
@@ -29,11 +31,8 @@ export default function EntryList({ group, ledger }: { group: StoredGroup; ledge
   // the history — so the question says the same thing, plus what sync does.
   const confirmRemove = (_message: string, n: number) =>
     phoneConfirm({
-      message:
-        `Remove ${n} ${n === 1 ? 'entry' : 'entries'}? ${n === 1 ? 'It stays' : 'They stay'} in the history as removed, and the balances update.` +
-        (group.relayEnabled ? ' Sync is on, so everyone with this group sees the removal too.' : '') +
-        ' There is no undo.',
-      confirmLabel: 'Remove',
+      message: [t.plural('entries.bulk_remove', n), group.relayEnabled ? t('entries.bulk_synced') : '', t('entries.no_undo')].filter(Boolean).join(' '),
+      confirmLabel: t('common.remove'),
       danger: true,
     });
 
@@ -43,7 +42,7 @@ export default function EntryList({ group, ledger }: { group: StoredGroup; ledge
       // Boxes, D · empty), all four corners muted.
       <section className={emptyFrame}>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Nothing here yet. Add the first expense — the taxi, the shopping, the thing somebody definitely paid for.
+          {t('entries.empty')}
         </p>
       </section>
     );
@@ -54,7 +53,7 @@ export default function EntryList({ group, ledger }: { group: StoredGroup; ledge
       <SelectionBar
         sel={sel}
         className="no-print"
-        noun={{ one: 'entry', other: 'entries' }}
+        noun={{ one: t('entries.noun_one'), other: t('entries.noun_other') }}
         confirm={confirmRemove}
         onDelete={async (ids) => {
           if (confirmVoid && ids.includes(confirmVoid)) setConfirmVoid(null);
@@ -77,7 +76,7 @@ export default function EntryList({ group, ledger }: { group: StoredGroup; ledge
                 className="no-print mt-px"
                 checked={sel.has(e.id)}
                 onChange={() => sel.toggle(e.id)}
-                label={`Select ${e.kind === 'expense' ? e.description : `${nameOf(e.from)} to ${nameOf(e.to)}, ${formatAmount(e.minor, e.currency)}`}`}
+                label={t('entries.select', { name: e.kind === 'expense' ? e.description : t('entries.from_to', { from: nameOf(e.from), to: nameOf(e.to), amount: formatAmount(e.minor, e.currency) }) })}
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-3">
@@ -86,19 +85,19 @@ export default function EntryList({ group, ledger }: { group: StoredGroup; ledge
                       <>
                         <h3 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{e.description}</h3>
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                          {e.date} · paid by <MemberDot colour={memberOf(e.payer)?.colour ?? '#999'} name={nameOf(e.payer)} />
-                          {e.category ? ` · ${e.category}` : ''} · {splitLabel(e)}
-                          {e.charged ? ` · card charged ${formatAmount(e.charged.minor, e.charged.currency)}` : ''}
+                          {e.date} · {t.rich('entries.paid_by', { name: <MemberDot colour={memberOf(e.payer)?.colour ?? '#999'} name={nameOf(e.payer)} /> })}
+                          {e.category ? ` · ${e.category}` : ''} · {splitLabel(e, t)}
+                          {e.charged ? ` · ${t('entries.card_charged', { amount: formatAmount(e.charged.minor, e.charged.currency) })}` : ''}
                         </p>
                       </>
                     ) : (
                       <>
                         <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                          {nameOf(e.from)} marked {formatAmount(e.minor, e.currency)} as sent to {nameOf(e.to)}
+                          {t('entries.marked_sent', { from: nameOf(e.from), amount: formatAmount(e.minor, e.currency), to: nameOf(e.to) })}
                         </h3>
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                           {e.date}
-                          {e.note ? ` · ${e.note}` : ''} · recorded, not verified — the app can't see bank accounts
+                          {e.note ? ` · ${e.note}` : ''} · {t('entries.unverified')}
                         </p>
                       </>
                     )}
@@ -110,16 +109,16 @@ export default function EntryList({ group, ledger }: { group: StoredGroup; ledge
     
                 {conflict && (
                   <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                    ✎ Edited on two devices at once — showing the later edit.{' '}
+                    ✎ {t('entries.conflict')}{' '}
                     <button type="button" className="font-semibold underline underline-offset-2" onClick={() => setExpandedId(expandedId === e.id ? null : e.id)} aria-expanded={expandedId === e.id} aria-controls={`${foldId}-other-${e.id}`}>
-                      {expandedId === e.id ? 'Hide' : 'Show'} the other version
+                      {t(expandedId === e.id ? 'entries.hide_other' : 'entries.show_other')}
                     </button>
                     {expandedId === e.id && (
                       <ul id={`${foldId}-other-${e.id}`} className="mt-1 list-disc pl-4">
                         {conflict.slice(0, -1).map((a) => (
                           <li key={a.id}>
-                            {'description' in a.body ? `"${(a.body as { description?: string }).description}"` : 'edit'}
-                            {'minor' in a.body ? ` — ${formatAmount((a.body as { minor: number }).minor, (a.body as { currency?: string }).currency ?? e.currency)}` : ''}
+                            {'description' in a.body ? `"${(a.body as { description?: string }).description}"` : t('entries.an_edit')}
+                            {'minor' in a.body ? `, ${formatAmount((a.body as { minor: number }).minor, (a.body as { currency?: string }).currency ?? e.currency)}` : ''}
                           </li>
                         ))}
                       </ul>
@@ -130,15 +129,15 @@ export default function EntryList({ group, ledger }: { group: StoredGroup; ledge
                 <div className="no-print mt-2 flex gap-3 text-xs">
                   {e.kind === 'expense' && (
                     <button type="button" className="font-medium text-slate-500 hover:underline dark:text-slate-400" onClick={() => setExpandedId(expandedId === e.id ? null : e.id)} aria-expanded={expandedId === e.id} aria-controls={`${foldId}-shares-${e.id}`}>
-                      {expandedId === e.id ? 'Hide shares' : 'Who owes what?'}
+                      {t(expandedId === e.id ? 'entries.hide_shares' : 'entries.show_shares')}
                     </button>
                   )}
                   <button type="button" className="font-medium text-slate-500 hover:underline dark:text-slate-400" onClick={() => setEditingId(e.id)}>
-                    Fine-tune
+                    {t('entries.edit')}
                   </button>
                   {confirmVoid === e.id ? (
                     <span className="inline-flex gap-2">
-                      <span className="text-slate-500">Remove? It stays in the history as removed.</span>
+                      <span className="text-slate-500">{t('entries.remove_question')}</span>
                       <button
                         type="button"
                         className="font-semibold text-red-600 hover:underline"
@@ -147,15 +146,15 @@ export default function EntryList({ group, ledger }: { group: StoredGroup; ledge
                           setConfirmVoid(null);
                         }}
                       >
-                        Yes, remove
+                        {t('entries.yes_remove')}
                       </button>
                       <button type="button" className="font-medium text-slate-500 hover:underline" onClick={() => setConfirmVoid(null)}>
-                        Keep
+                        {t('common.keep')}
                       </button>
                     </span>
                   ) : (
                     <button type="button" className="font-medium text-red-600/70 hover:text-red-600 hover:underline" onClick={() => setConfirmVoid(e.id)}>
-                      Remove
+                      {t('common.remove')}
                     </button>
                   )}
                 </div>
@@ -186,9 +185,9 @@ export default function EntryList({ group, ledger }: { group: StoredGroup; ledge
         // suite's Key box (BRANDING.md → Boxes, C), its tab naming it. mt-4
         // clears the tab from the entry above.
         <article className={`${keyCard} mt-4`}>
-          <h3 className="u-box__key">Opening balances</h3>
+          <h3 className="u-box__key">{t('entries.opening')}</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Older history was folded up to keep the share link small. These carry its net effect exactly.
+            {t('entries.opening_note')}
           </p>
           <ul className="mt-2 grid gap-1 text-xs text-slate-600 sm:grid-cols-2 dark:text-slate-300">
             {ledger.opening.map((o, i) => (
@@ -201,7 +200,7 @@ export default function EntryList({ group, ledger }: { group: StoredGroup; ledge
         </article>
       )}
       <p className="text-center text-[11px] text-slate-400 dark:text-slate-500">
-        {group.events.length} events in the log — nothing is ever deleted, removals are recorded too.
+        {t.plural('entries.log', group.events.length)}
       </p>
     </div>
   );
@@ -214,6 +213,7 @@ export default function EntryList({ group, ledger }: { group: StoredGroup; ledge
  * that took it, and the UI says exactly that.
  */
 function ReceiptPhoto({ groupId, entryId }: { groupId: string; entryId: EventId }) {
+  const t = useT();
   const [url, setUrl] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   // Receipt photos never leave the device, so this is a picker and nothing
@@ -252,7 +252,7 @@ function ReceiptPhoto({ groupId, entryId }: { groupId: string; entryId: EventId 
       {url ? (
         <div className="flex items-start gap-3">
           <a href={url} target="_blank" rel="noreferrer">
-            <img src={url} alt="Receipt" className="max-h-28 rounded-lg border border-slate-200 dark:border-slate-700" />
+            <img src={url} alt={t('entries.receipt')} className="max-h-28 rounded-lg border border-slate-200 dark:border-slate-700" />
           </a>
           <button
             type="button"
@@ -262,12 +262,12 @@ function ReceiptPhoto({ groupId, entryId }: { groupId: string; entryId: EventId 
               setUrl(null);
             }}
           >
-            Remove photo
+            {t('entries.remove_photo')}
           </button>
         </div>
       ) : (
         <button type="button" className="font-medium text-slate-500 hover:underline dark:text-slate-400" onClick={picker.open}>
-          📎 Attach a receipt photo — stays on this device only, never in links, files or sync
+          {t('entries.attach')}
         </button>
       )}
       <input {...picker.inputProps} className="hidden" />
@@ -275,15 +275,15 @@ function ReceiptPhoto({ groupId, entryId }: { groupId: string; entryId: EventId 
   );
 }
 
-function splitLabel(e: ExpenseEvent): string {
+function splitLabel(e: ExpenseEvent, t: Translator): string {
   switch (e.split.mode) {
     case 'even':
-      return `split evenly between ${e.split.participants.length}`;
+      return t('entries.split_even', { count: e.split.participants.length });
     case 'exact':
-      return 'exact amounts';
+      return t('entries.split_exact');
     case 'shares':
-      return e.split.shares.reduce((a, s) => a + s.weight, 0) === 10_000 ? 'by percentage' : 'by shares';
+      return t(e.split.shares.reduce((a, s) => a + s.weight, 0) === 10_000 ? 'entries.split_percent' : 'entries.split_shares');
     case 'itemised':
-      return `itemised, ${e.split.items.length} ${e.split.items.length === 1 ? 'line' : 'lines'}`;
+      return t.plural('entries.split_items', e.split.items.length);
   }
 }

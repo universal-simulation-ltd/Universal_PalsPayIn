@@ -98,12 +98,12 @@ describe('itemised bills — the format worst case, and the most checkable', () 
       items: [{ label: 'Steak', minor: 2400, assignees: [] }],
       adjustments: [],
     };
-    expect(() => sharesFor(spec, 2400, 'bill')).toThrow(/no one assigned/);
+    expect(() => sharesFor(spec, 2400, 'bill')).toThrow(/Nobody is on the item/);
   });
 
   it('the check line: items + adjustments must equal the bill total — the app shows the difference and refuses to guess', () => {
     const spec: SplitSpec = { mode: 'itemised', items, adjustments: [] };
-    expect(() => sharesFor(spec, 6000, 'bill')).toThrow(/≠ bill total/);
+    expect(() => sharesFor(spec, 6000, 'bill')).toThrow(/does not add up/);
     expect(splitProblem(spec, 5400)).toBe(null);
   });
 });

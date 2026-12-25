@@ -5,6 +5,7 @@ import ReactDOM from 'react-dom/client';
 import { UniversalProvider, installBoxStyles, installButtonStyles, installTabStyles } from '@unisim/sdk';
 import App from './App';
 import './index.css';
+import { I18nRoot } from './i18n';
 
 // `product` must exist in THREE places before this ships, or every
 // usage_events insert fails silently for signed-in visitors only (the
@@ -42,7 +43,9 @@ installBoxStyles();
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <UniversalProvider config={universalConfig}>
-      <App />
+      <I18nRoot>
+        <App />
+      </I18nRoot>
     </UniversalProvider>
   </React.StrictMode>,
 );

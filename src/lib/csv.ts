@@ -1,6 +1,7 @@
 import type { EffectiveLedger, EventId, ExpenseEvent } from './events';
 import { computeShares } from './split';
 import { currencyExponent } from './money';
+import { getT } from '../i18n/runtime';
 
 /**
  * CSV of the effective ledger: one row per expense/payment, one column per
@@ -10,7 +11,8 @@ import { currencyExponent } from './money';
  */
 export function ledgerCsv(ledger: EffectiveLedger): string {
   const members = ledger.members;
-  const head = ['Date', 'Type', 'Description', 'Category', 'Currency', 'Amount', 'Paid by', ...members.map((m) => m.name)];
+  const t = getT();
+  const head = [t('csv.date'), t('csv.type'), t('csv.description'), t('csv.category'), t('csv.currency'), t('csv.amount'), t('csv.paid_by'), ...members.map((m) => m.name)];
   const rows: string[][] = [head];
 
   const dec = (minor: number, currency: string) => {
@@ -19,7 +21,7 @@ export function ledgerCsv(ledger: EffectiveLedger): string {
     const abs = Math.abs(minor);
     return exp === 0 ? `${neg}${abs}` : `${neg}${Math.floor(abs / 10 ** exp)}.${String(abs % 10 ** exp).padStart(exp, '0')}`;
   };
-  const nameOf = (id: EventId) => members.find((m) => m.id === id)?.name ?? 'Unknown';
+  const nameOf = (id: EventId) => members.find((m) => m.id === id)?.name ?? t('csv.unknown');
 
   for (const e of ledger.entries) {
     const effects = new Map<EventId, number>();
@@ -27,14 +29,14 @@ export function ledgerCsv(ledger: EffectiveLedger): string {
       effects.set(e.payer, (effects.get(e.payer) ?? 0) + e.minor);
       for (const [m, share] of computeShares(e as ExpenseEvent)) effects.set(m, (effects.get(m) ?? 0) - share);
       rows.push([
-        e.date, 'Expense', e.description, e.category ?? '', e.currency, dec(e.minor, e.currency), nameOf(e.payer),
+        e.date, t('csv.expense'), e.description, e.category ?? '', e.currency, dec(e.minor, e.currency), nameOf(e.payer),
         ...members.map((m) => (effects.has(m.id) ? dec(effects.get(m.id)!, e.currency) : '')),
       ]);
     } else {
       effects.set(e.from, e.minor);
       effects.set(e.to, -e.minor);
       rows.push([
-        e.date, 'Payment', `${nameOf(e.from)} marked as sent to ${nameOf(e.to)}`, '', e.currency, dec(e.minor, e.currency), nameOf(e.from),
+        e.date, t('csv.payment'), t('csv.marked', { from: nameOf(e.from), to: nameOf(e.to) }), '', e.currency, dec(e.minor, e.currency), nameOf(e.from),
         ...members.map((m) => (effects.has(m.id) ? dec(effects.get(m.id)!, e.currency) : '')),
       ]);
     }

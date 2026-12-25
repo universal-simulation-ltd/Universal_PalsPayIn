@@ -8,8 +8,11 @@ import { capabilityFragment } from '../lib/relay';
 import { useGroupStore } from '../stores/groupStore';
 import UnisimQr from './UnisimQr';
 import { BinIcon, btnDanger, btnGhost, btnPrimary, btnQuiet, card, DownloadIcon, Key, UploadIcon, usePrimaryClaim } from './ui';
+import { useT } from '../i18n';
 
 export default function ShareView({ group, ledger }: { group: StoredGroup; ledger: EffectiveLedger }) {
+  const t = useT();
+  const tr = t; // `t` is a reminder template inside the list below
   const importFile = useGroupStore((s) => s.importFile);
   const compactBefore = useGroupStore((s) => s.compactBefore);
   const removeRecurring = useGroupStore((s) => s.removeRecurring);
@@ -36,7 +39,7 @@ export default function ShareView({ group, ledger }: { group: StoredGroup; ledge
       void f
         .text()
         .then((t) => importFile(t))
-        .catch((err) => setImportError(err instanceof Error ? err.message : 'Could not read that file.'));
+        .catch((err) => setImportError(err instanceof Error ? err.message : t('list.unreadable')));
     },
     accept: 'application/json,.json',
     multiple: false,
@@ -78,31 +81,29 @@ export default function ShareView({ group, ledger }: { group: StoredGroup; ledge
     <div className="space-y-4">
       {/* ------------------------------------------------ the share link */}
       <section className={card}>
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Share this group as a link</h2>
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t('share.link_title')}</h2>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          The whole ledger travels <em>inside</em> the link (in the part after #, which never reaches any server). Friends open it,
-          and their copy merges with yours whenever you swap links again — re-opening an old link can never delete anything.
+          {t('share.link_note')}
         </p>
         {link && (
           <>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <button type="button" className={btnPrimary} onClick={() => void copy(link, 'link')}>
-                {copied === 'link' ? 'Copied ✓' : 'Copy link'}
+                {t(copied === 'link' ? 'common.copied' : 'share.copy_link')}
               </button>
               <SizeMeter chars={link.length} verdict={verdict} />
             </div>
             {verdict === 'qr' && (
               <div className="mt-3">
-                <UnisimQr value={link} fileName={`${slug}-qr`} alt={`QR code holding the ${group.name} ledger — scan it to open this group`} />
+                <UnisimQr value={link} fileName={`${slug}-qr`} alt={t('share.qr_alt', { group: group.name })} />
                 <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                  Point a friend's camera at this and the whole ledger travels across — no link to paste.
+                  {t('share.qr_note')}
                 </p>
               </div>
             )}
             {verdict === 'fragile' && (
               <p className="mt-2 text-xs font-medium text-red-700 dark:text-red-400">
-                Messaging apps rewrite or truncate links this long, silently, and a truncated link opens as nothing. Send the file
-                below instead — or fold old history to shrink the link.
+                {t('share.fragile_note')}
               </p>
             )}
           </>
@@ -111,62 +112,58 @@ export default function ShareView({ group, ledger }: { group: StoredGroup; ledge
 
       {/* ------------------------------------------------ encrypted sync */}
       <section className={card}>
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Sync between devices — end-to-end encrypted</h2>
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t('share.sync_title')}</h2>
         {!group.relayEnabled ? (
           <>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Turn this on and everyone's copies stay in step automatically. Your entries are encrypted <em>on this device</em>; the
-              relay stores bytes it cannot read, and the key travels only inside the join link — we never see it. No account needed.
+              {t('share.sync_off')}
             </p>
             {/* Secondary: Copy link above is this tab's one primary. */}
             <button type="button" className={`${btnGhost} mt-3`} onClick={() => void enableRelay()}>
-              Turn on encrypted sync
+              {t('share.sync_turn_on')}
             </button>
           </>
         ) : (
           <>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Anyone with the join link can read this group and add to it — <strong>the link is the key</strong>. Keep it in the
-              group chat, not on a poster. If every copy of the link is lost, the synced copy is unrecoverable (we can't decrypt it);
-              your local ledger stays on each device regardless.
+              {t('share.sync_on')}
             </p>
             {relayLink && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button type="button" className={btnGhost} onClick={() => void copy(relayLink, 'relay')}>
-                  {copied === 'relay' ? 'Copied ✓' : 'Copy join link'}
+                  {t(copied === 'relay' ? 'common.copied' : 'share.copy_join')}
                 </button>
                 <button type="button" className={btnGhost} onClick={() => void syncNow()} disabled={sync.syncing}>
-                  {sync.syncing ? 'Syncing…' : 'Sync now'}
+                  {t(sync.syncing ? 'share.syncing' : 'share.sync_now')}
                 </button>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
-                  {sync.problem ? <span className="font-medium text-red-600 dark:text-red-400">{sync.problem}</span> : sync.lastSync ? `Last synced ${new Date(sync.lastSync).toLocaleTimeString()}` : null}
+                  {sync.problem ? <span className="font-medium text-red-600 dark:text-red-400">{sync.problem}</span> : sync.lastSync ? t('share.last_synced', { time: new Date(sync.lastSync).toLocaleTimeString(t.locale) }) : null}
                 </span>
               </div>
             )}
             {relayLink && (
               <div className="mt-3">
-                <UnisimQr value={relayLink} fileName={`${slug}-join-qr`} alt={`QR code holding the join link for ${group.name}`} />
+                <UnisimQr value={relayLink} fileName={`${slug}-join-qr`} alt={t('share.join_qr_alt', { group: group.name })} />
                 <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                  Scanning this joins the group and hands over the key — same as sending the link, so treat it the same way. A copy
-                  of this image is a copy of the key: don't leave it anywhere you wouldn't leave the link.
+                  {t('share.join_qr_note')}
                 </p>
               </div>
             )}
             <div className="mt-3">
               {!confirmDisable ? (
                 <button type="button" className="text-xs font-medium text-slate-500 underline-offset-2 hover:underline dark:text-slate-400" onClick={() => setConfirmDisable(true)}>
-                  Turn off sync…
+                  {t('share.turn_off')}
                 </button>
               ) : (
                 <span ref={revealRef} className="flex flex-wrap gap-2 text-xs">
                   <button type="button" className={btnGhost} onClick={() => { void disableRelay(false); setConfirmDisable(false); }}>
-                    Turn off on this device only
+                    {t('share.off_here')}
                   </button>
                   <button type="button" className={btnDanger} onClick={() => { void disableRelay(true); setConfirmDisable(false); }}>
-                    Turn off and delete the synced copy for everyone
+                    {t('share.off_everyone')}
                   </button>
                   <button type="button" className={btnQuiet} onClick={() => setConfirmDisable(false)}>
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                 </span>
               )}
@@ -177,29 +174,29 @@ export default function ShareView({ group, ledger }: { group: StoredGroup; ledge
 
       {/* ------------------------------------------------ file + exports */}
       <section className={card}>
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Files & exports</h2>
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t('share.files')}</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className={btnGhost} onClick={() => download(`${slug}-ledger.json`, exportJson(group), 'application/json')}>
             <Key>
               <DownloadIcon />
             </Key>
-            Download ledger file
+            {t('share.download_ledger')}
           </button>
           <button type="button" className={btnGhost} onClick={importPicker.open}>
             <Key>
               <UploadIcon />
             </Key>
-            Import a ledger file…
+            {t('list.import_file')}
           </button>
           <button type="button" className={btnGhost} onClick={() => download(`${slug}.csv`, ledgerCsv(ledger), 'text/csv')}>
-            Download CSV
+            {t('share.download_csv')}
           </button>
           <button type="button" className={btnGhost} onClick={() => window.print()}>
-            Print view
+            {t('share.print')}
           </button>
         </div>
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          The ledger file has no size ceiling and merges the same way links do. CSV is one row per entry with each person's share.
+          {t('share.files_note')}
         </p>
         {importError && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{importError}</p>}
         <input {...importPicker.inputProps} className="hidden" />
@@ -207,25 +204,24 @@ export default function ShareView({ group, ledger }: { group: StoredGroup; ledge
 
       {/* ------------------------------------------------ housekeeping */}
       <section className={card}>
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Housekeeping</h2>
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t('share.housekeeping')}</h2>
         {(group.recurring?.length ?? 0) > 0 && (
           <div className="mt-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Monthly nudges (this device only)</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{t('share.nudges')}</h3>
             <ul className="mt-1.5 space-y-1 text-sm text-slate-700 dark:text-slate-300">
               {group.recurring!.map((t) => (
                 <li key={t.id} className="flex items-center justify-between gap-2">
                   <span>
-                    {t.description} — day {t.dayOfMonth} each month
+                    {tr('share.nudge_day', { description: t.description, day: t.dayOfMonth })}
                   </span>
                   <button type="button" className="text-xs font-medium text-red-600/70 hover:text-red-600 hover:underline" onClick={() => void removeRecurring(t.id)}>
-                    Stop
+                    {tr('share.stop')}
                   </button>
                 </li>
               ))}
             </ul>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Nudges live on this device and only ever ask — the expenses they add sync like any other. Set one up with the
-              “repeat monthly” tick when adding an expense.
+              {t('share.nudges_note')}
             </p>
           </div>
         )}
@@ -237,31 +233,28 @@ export default function ShareView({ group, ledger }: { group: StoredGroup; ledge
               const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
               void compactBefore(cutoff).then((n) =>
                 useGroupStore.setState({
-                  importNotice:
-                    n === 0
-                      ? 'Nothing older than 30 days to fold up.'
-                      : `Folded ${n} old ${n === 1 ? 'entry' : 'entries'} into opening balances. Balances are unchanged; the link is smaller.`,
+                  importNotice: n === 0 ? t('share.fold_none') : t.plural('share.folded', n),
                 }),
               );
             }}
           >
-            Fold up history older than 30 days
+            {t('share.fold')}
           </button>
           {!confirmDelete ? (
             <button type="button" className={btnDanger} onClick={() => setConfirmDelete(true)}>
               <Key>
                 <BinIcon />
               </Key>
-              Delete this group from this device…
+              {t('share.delete_here')}
             </button>
           ) : (
             <span ref={revealRef} className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-slate-600 dark:text-slate-300">Other devices' copies are unaffected. Sure?</span>
+              <span className="text-slate-600 dark:text-slate-300">{t('share.delete_sure')}</span>
               <button type="button" className={btnDanger} onClick={() => void removeGroup(group.groupId)}>
-                Yes, delete it here
+                {t('share.delete_yes')}
               </button>
               <button type="button" className={btnQuiet} onClick={() => setConfirmDelete(false)}>
-                Cancel
+                {t('common.cancel')}
               </button>
             </span>
           )}
@@ -272,15 +265,12 @@ export default function ShareView({ group, ledger }: { group: StoredGroup; ledge
 }
 
 function SizeMeter({ chars, verdict }: { chars: number; verdict: 'qr' | 'safe' | 'fragile' }) {
+  const t = useT();
   const styles = {
     qr: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300',
     safe: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
     fragile: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
   } as const;
-  const text = {
-    qr: `${chars.toLocaleString()} characters — fits a QR code`,
-    safe: `${chars.toLocaleString()} characters — fine for messaging apps, too big for a reliable QR`,
-    fragile: `${chars.toLocaleString()} characters — too long to trust to a messaging app`,
-  } as const;
-  return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${styles[verdict]}`}>{text[verdict]}</span>;
+  const count = chars.toLocaleString(t.locale);
+  return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${styles[verdict]}`}>{t(`share.size_${verdict}`, { count })}</span>;
 }

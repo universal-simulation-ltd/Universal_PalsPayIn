@@ -15,7 +15,7 @@ describe('pay links — the §18.4-permitted shapes and nothing more', () => {
     expect(monzo.url).toBe('https://monzo.me/samm');
     expect(monzo.carriesAmount).toBe(false);
     expect(monzo.copyText).toBe('42.60'); // the amount rides on the clipboard, and the note says so
-    expect(monzo.note).toMatch(/can't carry an amount/);
+    expect(monzo.note).toMatch(/can’t carry an amount/);
 
     const bank = opts.find((o) => o.kind === 'bank')!;
     expect(bank.url).toBeUndefined(); // no UK payment-link standard — honestly a copy

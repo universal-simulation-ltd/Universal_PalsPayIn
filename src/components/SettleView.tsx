@@ -8,6 +8,7 @@ import type { SettleChoice, Transfer } from '../lib/settle';
 import { settlementMessage } from '../lib/summary';
 import PaymentForm from './PaymentForm';
 import { btnGhost, btnSoft, card, checkboxCls, CopyButton, keyCard, MemberDot, ScrollFade } from './ui';
+import { useT } from '../i18n';
 
 export default function SettleView({
   ledger,
@@ -22,18 +23,19 @@ export default function SettleView({
   choice: SettleChoice;
   groupName: string;
 }) {
+  const t = useT();
   const [recording, setRecording] = useState<{ from: EventId; to: EventId; minor: number; currency: string } | null>(null);
   const [showUnconstrained, setShowUnconstrained] = useState(false);
 
-  const nameOf = (id: EventId) => ledger.members.find((m) => m.id === id)?.name ?? 'someone';
+  const nameOf = (id: EventId) => ledger.members.find((m) => m.id === id)?.name ?? t('common.someone');
   const colourOf = (id: EventId) => ledger.members.find((m) => m.id === id)?.colour ?? '#999';
 
   if (choice.plan.length === 0) {
     return (
       <div className="space-y-4">
         <section className={keyCard}>
-          <h2 className="u-box__key">Settle up</h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400">All square — there is nothing to settle.</p>
+          <h2 className="u-box__key">{t('group.tab_settle')}</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{t('settle.square')}</p>
         </section>
         {/* Worth sending too: "we're square" is the message that ends the thread. */}
         <ShareSummary groupName={groupName} ledger={ledger} bal={bal} plan={[]} />
@@ -44,23 +46,22 @@ export default function SettleView({
   const plan = showUnconstrained ? choice.unconstrainedPlan : choice.plan;
   const n = plan.length;
 
-  // Honest labels, three cases — never "optimal" when it wasn't proved.
-  const headline = showUnconstrained
-    ? choice.exact || !choice.usedConstrained
-      ? `${n} ${n === 1 ? 'transfer' : 'transfers'} — the fewest possible`
-      : `${n} ${n === 1 ? 'transfer' : 'transfers'} — close to the fewest`
-    : choice.usedConstrained && choice.plan.length > choice.unconstrainedCount
-      ? `${n} ${n === 1 ? 'transfer' : 'transfers'} — one more than the theoretical minimum, so nobody pays someone they never owed`
-      : choice.exact
-        ? `${n} ${n === 1 ? 'transfer' : 'transfers'} — the fewest possible`
-        : `${n} ${n === 1 ? 'transfer' : 'transfers'} — close to the fewest`;
+  // Honest labels, three cases: never "fewest" when it wasn't proved.
+  const headline = t.plural(
+    !showUnconstrained && choice.usedConstrained && choice.plan.length > choice.unconstrainedCount
+      ? 'settle.extra'
+      : choice.exact || (showUnconstrained && !choice.usedConstrained)
+        ? 'settle.fewest'
+        : 'settle.close',
+    n,
+  );
 
   return (
     <div className="space-y-4">
       {/* The plan: a result computed from the balances, so the suite's Key box
           (BRANDING.md → Boxes, C), its tab naming it. */}
       <section className={keyCard}>
-        <h2 className="u-box__key">Settle up</h2>
+        <h2 className="u-box__key">{t('group.tab_settle')}</h2>
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{headline}</h3>
           {choice.usedConstrained && choice.plan.length > choice.unconstrainedCount && (
@@ -70,8 +71,8 @@ export default function SettleView({
               onClick={() => setShowUnconstrained((v) => !v)}
             >
               {showUnconstrained
-                ? 'Back to the plan along existing debts'
-                : `Show the ${choice.unconstrainedCount}-transfer version (reshuffles who pays whom)`}
+                ? t('settle.back')
+                : t.plural('settle.shorter', choice.unconstrainedCount)}
             </button>
           )}
         </div>
@@ -88,8 +89,7 @@ export default function SettleView({
           ))}
         </ul>
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-          This plan is a suggestion computed from the balances — it never changes the ledger. Pay each other in cash or through your
-          own banking app, then record it here. Settling in a currency is settling that currency's balance only.
+          {t('settle.note')}
         </p>
       </section>
 
@@ -124,6 +124,7 @@ function ShareSummary({
   bal: BalancesResult;
   plan: Transfer[];
 }) {
+  const t = useT();
   const [includePayDetails, setIncludePayDetails] = useState(true);
 
   const payeesWithDetails = useMemo(() => {
@@ -133,25 +134,26 @@ function ShareSummary({
 
   const message = useMemo(
     () => settlementMessage({ groupName, ledger, bal, plan, includePayDetails: includePayDetails && payeesWithDetails.length > 0 }),
-    [groupName, ledger, bal, plan, includePayDetails, payeesWithDetails.length],
+    // The message is written in the reader's language.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [groupName, ledger, bal, plan, includePayDetails, payeesWithDetails.length, t.lang],
   );
 
   return (
     <section className={`${card} no-print`}>
-      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Send it to the group</h2>
+      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t('settle.send_title')}</h2>
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-        The state of play as plain text, ready to paste into the group chat. Read it before you send it — it is yours, not a
-        notification this app sends on your behalf.
+        {t('settle.send_note')}
       </p>
 
       {payeesWithDetails.length > 0 ? (
         <label className="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
           <input type="checkbox" className={checkboxCls} checked={includePayDetails} onChange={(e) => setIncludePayDetails(e.target.checked)} />
-          Include pay links and how to pay {new Intl.ListFormat('en-GB').format(payeesWithDetails.map((m) => m.name))}
+          {t('settle.include', { names: new Intl.ListFormat(t.locale).format(payeesWithDetails.map((m) => m.name)) })}
         </label>
       ) : (
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-          To put pay links or bank details in this message, tap the people count under the group name and add them there.
+          {t('settle.no_details')}
         </p>
       )}
 
@@ -163,10 +165,10 @@ function ShareSummary({
         {typeof navigator !== 'undefined' && 'share' in navigator && (
           // The device's own share sheet: you pick who gets it and press send.
           <button type="button" className={btnGhost} onClick={() => void navigator.share({ text: message }).catch(() => {})}>
-            Share…
+            {t('settle.share')}
           </button>
         )}
-        <CopyButton text={message} label="Copy the message" />
+        <CopyButton text={message} label={t('settle.copy_message')} />
       </div>
     </section>
   );
@@ -180,7 +182,7 @@ function ShareSummary({
  * as an assertion, never a verification.
  */
 function TransferRow({
-  transfer: t,
+  transfer,
   ledger,
   nameOf,
   colourOf,
@@ -192,21 +194,22 @@ function TransferRow({
   colourOf: (id: EventId) => string;
   onRecord: () => void;
 }) {
+  const tr = useT();
   const [showPay, setShowPay] = useState(false);
   const payId = useId();
   const [fired, setFired] = useState(false);
-  const payee = ledger.members.find((m) => m.id === t.to);
-  const options = payOptions(payee?.handles, t.minor, t.currency);
+  const payee = ledger.members.find((m) => m.id === transfer.to);
+  const options = payOptions(payee?.handles, transfer.minor, transfer.currency);
 
   return (
     <li className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-slate-700 dark:text-slate-300">
-          <MemberDot colour={colourOf(t.from)} name={nameOf(t.from)} /> <span className="text-slate-400">pays</span>{' '}
-          <MemberDot colour={colourOf(t.to)} name={nameOf(t.to)} />
+          <MemberDot colour={colourOf(transfer.from)} name={nameOf(transfer.from)} /> <span className="text-slate-400">{tr('settle.pays')}</span>{' '}
+          <MemberDot colour={colourOf(transfer.to)} name={nameOf(transfer.to)} />
         </span>
         <span className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <span className="tabular font-semibold whitespace-nowrap text-slate-900 dark:text-slate-100">{formatAmount(t.minor, t.currency)}</span>
+          <span className="tabular font-semibold whitespace-nowrap text-slate-900 dark:text-slate-100">{formatAmount(transfer.minor, transfer.currency)}</span>
           {options.length > 0 && (
             <button
               type="button"
@@ -215,7 +218,7 @@ function TransferRow({
               aria-expanded={showPay}
               aria-controls={payId}
             >
-              Pay {nameOf(t.to)} {showPay ? '▴' : '▾'}
+              {tr('settle.pay_name', { name: nameOf(transfer.to) })} {showPay ? '▴' : '▾'}
             </button>
           )}
           <button
@@ -223,7 +226,7 @@ function TransferRow({
             className={`${btnGhost} u-btn--sm no-print`}
             onClick={onRecord}
           >
-            They've sent it →
+            {tr('settle.sent')}
           </button>
         </span>
       </div>
@@ -247,9 +250,9 @@ function TransferRow({
           ))}
           {fired && (
             <p className="text-xs text-slate-600 dark:text-slate-300">
-              Did that go through? The app can't tell.{' '}
+              {tr('settle.did_it')}{' '}
               <button type="button" className="font-semibold text-orange-700 underline underline-offset-2 dark:text-orange-400" onClick={onRecord}>
-                Record it as sent
+                {tr('settle.record_sent')}
               </button>
             </p>
           )}

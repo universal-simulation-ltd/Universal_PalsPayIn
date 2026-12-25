@@ -14,6 +14,7 @@
 
 import type { LedgerEvent } from './events';
 import { fromBase64Url, toBase64Url } from './codec';
+import { getT } from '../i18n/runtime';
 
 /** Same-origin in production (the app's own Worker serves /api/relay). */
 export const RELAY_ORIGIN: string =
@@ -82,7 +83,7 @@ export async function syncWithRelay(
   try {
     // Pull first, so we know what the relay already holds.
     const pullRes = await fetch(relayUrl(`/${groupId}/events?after=${cursor}`), { method: 'GET' });
-    if (pullRes.status === 429) return fail('The relay is rate-limiting this connection — try again in a minute.');
+    if (pullRes.status === 429) return fail(getT()('errors.rate'));
     if (!pullRes.ok) return fail(`The relay answered ${pullRes.status}.`);
     const pullBody = (await pullRes.json()) as { rows: { event_id: string; ciphertext: string; seq: number }[]; cursor: number };
 
@@ -118,9 +119,9 @@ export async function syncWithRelay(
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ events }),
       });
-      if (res.status === 413) return fail('This batch is over the relay size cap.');
-      if (res.status === 429) return fail('The relay is rate-limiting this connection — try again in a minute.');
-      if (res.status === 507) return fail('This group has hit the relay event cap. Compact the history, then sync again.');
+      if (res.status === 413) return fail(getT()('errors.batch'));
+      if (res.status === 429) return fail(getT()('errors.rate'));
+      if (res.status === 507) return fail(getT()('errors.cap'));
       if (!res.ok) return fail(`The relay answered ${res.status}.`);
       pushed += batch.length;
       batch.forEach((e) => rememberRemote(groupId, e.id));
@@ -132,7 +133,7 @@ export async function syncWithRelay(
       return { ok: false, problem, pushed: 0, pulled: [], cursor };
     }
   } catch {
-    return { ok: false, problem: 'Could not reach the relay — are you offline?', pushed: 0, pulled: [], cursor };
+    return { ok: false, problem: getT()('errors.offline'), pushed: 0, pulled: [], cursor };
   }
 }
 

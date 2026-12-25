@@ -188,6 +188,6 @@ describe('JSON file export/import', () => {
     expect(() => importJson(JSON.stringify({ format: 'palspayin-ledger', version: 2, groupId: 'a'.repeat(32), events: [] }))).toThrow(/newer/);
     expect(() =>
       importJson(JSON.stringify({ format: 'palspayin-ledger', version: 1, groupId: 'a'.repeat(32), events: [{ nonsense: true }] })),
-    ).toThrow(/malformed/);
+    ).toThrow(/damaged/);
   });
 });

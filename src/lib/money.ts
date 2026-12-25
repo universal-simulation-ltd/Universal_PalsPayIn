@@ -1,3 +1,5 @@
+import { getT, usesDecimalComma } from '../i18n/runtime';
+
 // Money is an integer count of minor units. There is no floating-point value
 // anywhere in the ledger, at any point, ever. `assertMinor` guards every
 // arithmetic path; a non-integer here means a bug upstream, not a rounding
@@ -58,7 +60,7 @@ function toPlainNumber(text: string, decimals: number, decimalComma: boolean): s
 }
 
 /** Parse user input like "42.60" or "42,60" into minor units for a currency. null = invalid. */
-export function parseAmount(text: string, currency: string, decimalComma = false): number | null {
+export function parseAmount(text: string, currency: string, decimalComma = usesDecimalComma()): number | null {
   const exp = currencyExponent(currency);
   const plain = toPlainNumber(text.trim(), exp, decimalComma);
   if (plain === null) return null;
@@ -90,7 +92,9 @@ export function formatAmount(minor: number, currency: string, opts?: { sign?: bo
   const whole = Math.floor(abs / 10 ** exp);
   const frac = String(abs % 10 ** exp).padStart(exp, '0');
   const symbol = CURRENCY_SYMBOLS[currency];
-  const num = exp === 0 ? String(whole) : `${whole.toLocaleString('en-GB')}.${frac}`;
+  // Thousands and decimal marks as the reader writes them.
+  const locale = getT().locale;
+  const num = exp === 0 ? String(whole) : `${whole.toLocaleString(locale)}${usesDecimalComma() ? ',' : '.'}${frac}`;
   const prefix = neg ? '-' : opts?.sign ? '+' : '';
   return symbol ? `${prefix}${symbol}${num}` : `${prefix}${num} ${currency}`;
 }

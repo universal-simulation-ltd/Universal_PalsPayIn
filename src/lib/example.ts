@@ -16,8 +16,7 @@ import {
   type ExpenseEvent, type MemberEvent, type PaymentEvent,
 } from './events';
 import { deviceId, type StoredGroup } from './store';
-
-export const EXAMPLE_NAME = 'Weekend in Bath (example)';
+import { getT } from '../i18n/runtime';
 
 function daysBefore(today: string, n: number): string {
   const d = new Date(`${today}T00:00:00Z`);
@@ -32,6 +31,8 @@ export function buildExampleGroup(
   // Stamps step forward a second at a time so the three names list in the
   // order they are written here — same-second events tie-break on a random
   // id, which would shuffle them.
+  // Written in the reader's language as it is made; from then on they are their words.
+  const t = getT();
   const start = eventTimestamp() - 60_000;
   let tick = 0;
   const base = () => ({ id: randomEventId(), author, at: start + tick++ * 1000 });
@@ -53,8 +54,8 @@ export function buildExampleGroup(
     minor: 3000,
     currency: 'GBP',
     date: daysBefore(today, 9),
-    description: 'Table reservation fee',
-    category: 'Booking',
+    description: t('example.fee'),
+    category: t('example.booking'),
     split: { mode: 'even', participants: [sam.id, alex.id, jo.id] },
   };
 
@@ -67,15 +68,15 @@ export function buildExampleGroup(
     minor: 9338,
     currency: 'GBP',
     date: daysBefore(today, 2),
-    description: 'Dinner at The Old Mill',
-    category: 'Food & drink',
+    description: t('example.dinner'),
+    category: t('example.food'),
     split: {
       mode: 'itemised',
       items: [
-        { label: 'Steak', minor: 2450, assignees: [sam.id] },
-        { label: 'Pasta', minor: 1600, assignees: [alex.id] },
-        { label: 'Risotto', minor: 1550, assignees: [jo.id] },
-        { label: 'Wine for the table', minor: 2700, assignees: [sam.id, alex.id, jo.id] },
+        { label: t('example.steak'), minor: 2450, assignees: [sam.id] },
+        { label: t('example.pasta'), minor: 1600, assignees: [alex.id] },
+        { label: t('example.risotto'), minor: 1550, assignees: [jo.id] },
+        { label: t('example.wine'), minor: 2700, assignees: [sam.id, alex.id, jo.id] },
       ],
       adjustments: [{ kind: 'service', minor: 1038, alloc: 'prorata' }],
     },
@@ -91,12 +92,12 @@ export function buildExampleGroup(
     minor: 2000,
     currency: 'GBP',
     date: daysBefore(today, 1),
-    note: 'Bank transfer',
+    note: t('example.bank'),
   };
 
   return {
     groupId: randomGroupId(),
-    name: EXAMPLE_NAME,
+    name: t('example.name'),
     events: [sam, alex, jo, reservation, dinner, payback],
     example: true,
     createdAt: Date.now(),

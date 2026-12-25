@@ -6,6 +6,12 @@ import { MENU, type MenuTheme } from '@unisim/sdk'
 import credits from '../../generated/credits.json'
 import { useGroupStore } from '../../stores/groupStore';
 import { useThemeStore } from '../../stores/themeStore';
+import { useT } from '../../i18n';
+import { registerLanguages, makeBasicTranslator, type MessageKey } from '../../i18n/runtime';
+import { TRANSLATIONS } from '../../i18n/languages';
+
+// ABOUT is built as this module loads, before i18n/index registers anything.
+registerLanguages(TRANSLATIONS);
 
 // The per-app rows that slot into <UniversalAppsNavBar />'s `actions` prop —
 // ROWS ONLY, no trigger and no panel of its own. Inline styles match the SDK
@@ -32,25 +38,34 @@ const faintFor = (theme: MenuTheme) => (theme === 'dark' ? MENU.dark.muted : LIG
 // It was the only row of an Advanced section in this menu until SDK 0.308.0
 // (James, 2026-12-16: the pill is the profile, the app's rows and Tune this
 // app; Advanced and the knowledge base live in Tune).
+/** The About card takes its words per language and picks the reader's. */
+function everyLanguage(key: MessageKey) {
+  const codes = ['fr', 'es', 'it', 'de', 'pt-BR', 'pt-PT', 'tr'];
+  return Object.fromEntries([['en', makeBasicTranslator('en')(key)], ...codes.map((c) => [c, makeBasicTranslator(c)(key)])]) as {
+    en: string;
+  } & Record<string, string>;
+}
+
 export const ABOUT = {
   repo:    'https://github.com/universal-simulation-ltd/Universal_PalsPayIn',
-  subject: 'Your ledger',
-  except:  'sharing it through the end-to-end encrypted relay',
-  headline: 'Other bill splitters keep your spending on their servers, tied to an account.',
+  subject: everyLanguage('app.about_subject'),
+  except:  everyLanguage('app.about_except'),
+  headline: everyLanguage('app.about_headline'),
   version: __APP_VERSION__,
   credits,
   noticesHref: 'https://github.com/universal-simulation-ltd/Universal_PalsPayIn/blob/main/THIRD-PARTY-NOTICES.md',
 };
 
 export default function AppMenu() {
+  const t = useT();
   const theme = useThemeStore((s) => s.effective);
   const open = useGroupStore((s) => s.open);
   const activeId = useGroupStore((s) => s.activeId);
 
   return (
     <>
-      <MenuLabel theme={theme}>Groups</MenuLabel>
-      <MenuRow theme={theme} glyph="👥" label="All groups" onClick={() => open(null)} disabled={activeId === null} />
+      <MenuLabel theme={theme}>{t('app.groups')}</MenuLabel>
+      <MenuRow theme={theme} glyph="👥" label={t('app.all_groups')} onClick={() => open(null)} disabled={activeId === null} />
     </>
   );
 }

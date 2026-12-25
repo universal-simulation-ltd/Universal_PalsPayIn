@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { buttonClass } from '@unisim/sdk';
+import { useT } from '../i18n';
 
 // Shared class strings — one visual language across the app.
 // Buttons are the suite's key buttons (SDK 0.216, BRANDING.md → Buttons,
@@ -149,7 +150,8 @@ export function ScrollFade({
 }
 
 /** A button that copies text and says so, then goes quiet again. */
-export function CopyButton({ text, label: idle = 'Copy', className = btnGhost }: { text: string; label?: string; className?: string }) {
+export function CopyButton({ text, label: idle, className = btnGhost }: { text: string; label?: string; className?: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -164,7 +166,7 @@ export function CopyButton({ text, label: idle = 'Copy', className = btnGhost }:
         void navigator.clipboard.writeText(text).then(() => setCopied(true));
       }}
     >
-      {copied ? 'Copied ✓' : idle}
+      {copied ? t('common.copied') : (idle ?? t('common.copy'))}
     </button>
   );
 }

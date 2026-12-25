@@ -1,5 +1,6 @@
 import { allocate } from './allocate';
 import type { EventId, ExpenseEvent, SplitSpec } from './events';
+import { getT } from '../i18n/runtime';
 
 /**
  * What each participant owes for one expense, in minor units, summing to
@@ -19,13 +20,14 @@ export function sharesFor(split: SplitSpec, totalMinor: number, seed: string): M
 
   switch (split.mode) {
     case 'even': {
-      if (split.participants.length === 0) throw new Error('No participants');
+      if (split.participants.length === 0) throw new Error(getT()('form.err_nobody'));
       const shares = allocate(totalMinor, split.participants.map(() => 1), seed);
       split.participants.forEach((m, i) => add(m, shares[i]));
       break;
     }
     case 'exact': {
       const sum = split.amounts.reduce((a, e) => a + e.minor, 0);
+      // Developer wording: the form says this itself, with both amounts formatted.
       if (sum !== totalMinor) throw new Error(`Exact amounts sum to ${sum}, expense is ${totalMinor}`);
       for (const e of split.amounts) add(e.member, e.minor);
       break;
@@ -44,7 +46,7 @@ export function sharesFor(split: SplitSpec, totalMinor: number, seed: string): M
       // an unassigned item to "everyone" is how one person silently pays for
       // someone else's steak.
       for (const item of split.items) {
-        if (item.assignees.length === 0) throw new Error(`Item "${item.label}" has no one assigned`);
+        if (item.assignees.length === 0) throw new Error(getT()('form.err_item', { item: item.label }));
         const shares = allocate(item.minor, item.assignees.map(() => 1), seed + item.label);
         item.assignees.forEach((m, i) => add(m, shares[i]));
       }
@@ -53,7 +55,7 @@ export function sharesFor(split: SplitSpec, totalMinor: number, seed: string): M
       const itemSum = split.items.reduce((a, i) => a + i.minor, 0);
       const adjSum = split.adjustments.reduce((a, j) => a + j.minor, 0);
       if (itemSum + adjSum !== totalMinor) {
-        throw new Error(`Items (${itemSum}) + adjustments (${adjSum}) ≠ bill total (${totalMinor})`);
+        throw new Error(getT()('form.err_split'));
       }
       // Adjustments prorate by pre-adjustment subtotal by default; a discount
       // is the same computation with a negative total.
@@ -61,7 +63,7 @@ export function sharesFor(split: SplitSpec, totalMinor: number, seed: string): M
       for (const adj of split.adjustments) {
         if (adj.alloc === 'prorata') {
           const weights = subtotalMembers.map((m) => out.get(m) ?? 0);
-          if (weights.every((w) => w === 0)) throw new Error('Cannot prorate over a zero subtotal');
+          if (weights.every((w) => w === 0)) throw new Error(getT()('form.err_split'));
           const shares = allocate(adj.minor, weights, seed + adj.kind);
           subtotalMembers.forEach((m, i) => add(m, shares[i]));
         } else if (adj.alloc === 'even') {
@@ -86,6 +88,8 @@ export function splitProblem(split: SplitSpec, totalMinor: number): string | nul
     sharesFor(split, totalMinor, 'probe');
     return null;
   } catch (e) {
-    return e instanceof Error ? e.message : String(e);
+    // The allocator's own refusals are written for developers.
+    const message = e instanceof Error ? e.message : String(e);
+    return message.startsWith('allocate') ? getT()('form.err_split') : message;
   }
 }

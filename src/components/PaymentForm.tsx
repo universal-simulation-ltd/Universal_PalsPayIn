@@ -3,8 +3,10 @@ import { useRevealOnOpen } from '@unisim/sdk';
 import type { EventId, MemberEvent, PaymentEvent } from '../lib/events';
 import { allocate } from '../lib/allocate';
 import { COMMON_CURRENCIES, formatAmount, parseAmount, currencyExponent, localToday } from '../lib/money';
+import { usesDecimalComma } from '../i18n/runtime';
 import { useGroupStore, type PaymentFields } from '../stores/groupStore';
 import { btnPrimary, btnQuiet, card, CheckIcon, Key, inputCls, label, selectCls, usePrimaryClaim } from './ui';
+import { useT } from '../i18n';
 
 const today = () => localToday();
 
@@ -28,6 +30,7 @@ export default function PaymentForm({
   prefill?: { from: EventId; to: EventId; minor: number; currency: string };
   onClose: () => void;
 }) {
+  const t = useT();
   // Opened by Record a payment, Fine-tune or They've sent it: scroll the whole
   // form on screen.
   const revealRef = useRevealOnOpen<HTMLElement>();
@@ -84,17 +87,16 @@ export default function PaymentForm({
   return (
     <section ref={revealRef} className={`${card} no-print space-y-4`}>
       <div>
-        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{editing ? 'Fine-tune payment' : 'Record a payment'}</h2>
+        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{t(editing ? 'payment.edit_title' : 'payment.add_title')}</h2>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          This records that somebody <em>says</em> money was sent — in cash, by bank transfer, however. The app can't confirm it and
-          won't pretend to; it never moves money itself.
+          {t.rich('payment.intro', { says: <em>{t('payment.says')}</em> })}
         </p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid grid-cols-2 gap-2">
           <div className="min-w-0">
-            <label className={label}>From</label>
+            <label className={label}>{t('payment.from')}</label>
             <select className={`${selectCls} w-full`} value={from} onChange={(e) => setFrom(e.target.value)}>
               {members.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -104,9 +106,9 @@ export default function PaymentForm({
             </select>
           </div>
           <div className="min-w-0">
-            <label className={label}>To</label>
+            <label className={label}>{t('payment.to')}</label>
             <select className={`${selectCls} w-full`} value={to} onChange={(e) => setTo(e.target.value)}>
-              {canPayGroup && <option value={WHOLE_GROUP}>Whole group (split equally)</option>}
+              {canPayGroup && <option value={WHOLE_GROUP}>{t('payment.whole_group')}</option>}
               {members.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
@@ -117,11 +119,11 @@ export default function PaymentForm({
         </div>
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <div className="min-w-0">
-            <label className={label}>Amount</label>
-            <input className={`${inputCls} tabular`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="15.00" />
+            <label className={label}>{t('form.amount')}</label>
+            <input className={`${inputCls} tabular`} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={usesDecimalComma() ? '15,00' : '15.00'} />
           </div>
           <div className="min-w-0">
-            <label className={label}>Currency</label>
+            <label className={label}>{t('form.currency')}</label>
             <select className={selectCls} value={currency} onChange={(e) => setCurrency(e.target.value)}>
               {(COMMON_CURRENCIES.includes(currency) ? COMMON_CURRENCIES : [currency, ...COMMON_CURRENCIES]).map((c) => (
                 <option key={c} value={c}>
@@ -132,12 +134,12 @@ export default function PaymentForm({
           </div>
         </div>
         <div className="min-w-0">
-          <label className={label}>Date</label>
+          <label className={label}>{t('form.date')}</label>
           <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
         <div className="min-w-0">
-          <label className={label}>Note (optional)</label>
-          <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="bank transfer" />
+          <label className={label}>{t('payment.note')}</label>
+          <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('payment.note_placeholder')} />
         </div>
       </div>
 
@@ -146,35 +148,34 @@ export default function PaymentForm({
           {splitShares ? (
             <>
               <p className="mb-1">
-                Recorded as {recipients.length} separate payments, split equally — each one can be edited or removed on its own
-                afterwards.
+                {t.plural('payment.separate', recipients.length)}
               </p>
               <ul className="space-y-0.5">
                 {recipients.map((m, i) => (
                   <li key={m.id} className="flex justify-between gap-2">
-                    <span>to {m.name}</span>
+                    <span>{t('payment.to_name', { name: m.name })}</span>
                     <span className="tabular font-medium">{formatAmount(splitShares[i], currency)}</span>
                   </li>
                 ))}
               </ul>
             </>
           ) : (
-            <p>Split equally between the other {recipients.length} {recipients.length === 1 ? 'person' : 'people'} once you enter an amount.</p>
+            <p>{t('payment.split_later', { count: recipients.length })}</p>
           )}
         </div>
       )}
 
-      {!toGroup && from === to && from !== '' && <p className="text-sm text-amber-700 dark:text-amber-400">From and to are the same person.</p>}
+      {!toGroup && from === to && from !== '' && <p className="text-sm text-amber-700 dark:text-amber-400">{t('payment.same_person')}</p>}
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className={btnPrimary} disabled={!canSave} onClick={() => void onSave()}>
           <Key>
             <CheckIcon />
           </Key>
-          {editing ? 'Save changes' : 'Record it'}
+          {t(editing ? 'common.save_changes' : 'payment.record')}
         </button>
         <button type="button" className={btnQuiet} onClick={onClose}>
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </section>
@@ -183,5 +184,6 @@ export default function PaymentForm({
 
 function minorToText(minor: number, currency: string): string {
   const exp = currencyExponent(currency);
-  return exp === 0 ? String(minor) : `${Math.floor(minor / 10 ** exp)}.${String(minor % 10 ** exp).padStart(exp, '0')}`;
+  const text = exp === 0 ? String(minor) : `${Math.floor(minor / 10 ** exp)}.${String(minor % 10 ** exp).padStart(exp, '0')}`;
+  return usesDecimalComma() ? text.replace('.', ',') : text;
 }

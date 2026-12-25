@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { buttonClass, QrLightbox, UnisimQr as SdkQr, fitsQr, unisimQrPngBlob } from '@unisim/sdk';
+import { useT } from '../i18n';
 
 /**
  * A QR code in the UNI·SIM house style, plus the two things this app wants
@@ -32,6 +33,7 @@ export default function UnisimQr({
   fileName?: string;
   className?: string;
 }) {
+  const t = useT();
   const [note, setNote] = useState<string | null>(null);
   const [enlarged, setEnlarged] = useState(false);
 
@@ -56,15 +58,15 @@ export default function UnisimQr({
     // user-gesture window. Saying so beats a button that silently does
     // nothing — Download always works.
     if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
-      setNote('This browser won’t let a page copy an image — use Download instead.');
+      setNote(t('qr.no_copy'));
       return;
     }
     try {
       const blob = await unisimQrPngBlob(value);
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      setNote('Copied ✓');
+      setNote(t('common.copied'));
     } catch {
-      setNote('This browser blocked the copy — use Download instead.');
+      setNote(t('qr.blocked'));
     }
   };
 
@@ -92,7 +94,7 @@ export default function UnisimQr({
       <button
         type="button"
         onClick={() => setEnlarged(true)}
-        aria-label={`${alt}. Activate to enlarge.`}
+        aria-label={t('qr.activate', { alt })}
         className="block w-full rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200 transition hover:ring-orange-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:ring-slate-700"
         style={{ maxWidth: size + 24 }}
       >
@@ -106,9 +108,9 @@ export default function UnisimQr({
       </button>
 
       <div className="no-print mt-2 flex flex-wrap items-center gap-2" style={{ maxWidth: size + 24 }}>
-        <QrAction onClick={() => setEnlarged(true)}>Enlarge</QrAction>
-        <QrAction onClick={() => void onCopy()}>Copy PNG</QrAction>
-        <QrAction onClick={() => void onDownload()}>Download PNG</QrAction>
+        <QrAction onClick={() => setEnlarged(true)}>{t('qr.enlarge')}</QrAction>
+        <QrAction onClick={() => void onCopy()}>{t('qr.copy_png')}</QrAction>
+        <QrAction onClick={() => void onDownload()}>{t('qr.download_png')}</QrAction>
       </div>
       {note && <p className="no-print mt-1 text-xs text-slate-500 dark:text-slate-400">{note}</p>}
 
@@ -116,12 +118,12 @@ export default function UnisimQr({
         <QrLightbox
           value={value}
           label={alt}
-          title={note ?? 'Hold a camera up to this, or press Esc to close'}
+          title={note ?? t('qr.close_hint')}
           hint={null}
           actions={
             <>
-              <LightboxAction onClick={() => void onCopy()}>Copy PNG</LightboxAction>
-              <LightboxAction onClick={() => void onDownload()}>Download PNG</LightboxAction>
+              <LightboxAction onClick={() => void onCopy()}>{t('qr.copy_png')}</LightboxAction>
+              <LightboxAction onClick={() => void onDownload()}>{t('qr.download_png')}</LightboxAction>
             </>
           }
           onClose={() => setEnlarged(false)}
