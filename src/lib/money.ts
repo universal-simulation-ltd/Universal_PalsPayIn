@@ -26,18 +26,59 @@ export function assertMinor(n: number, context: string): number {
   return n;
 }
 
-/** Parse user input like "42.60" into minor units for a currency. null = invalid. */
-export function parseAmount(text: string, currency: string): number | null {
+/**
+ * Turn what somebody typed into a plain "-1234.56" string, or null if it
+ * cannot be read one way only. A comma is the decimal key on most of Europe's
+ * phone keypads, so "12,50" is twelve and a half, never twelve hundred and
+ * fifty. Three digits after a single comma ("1,250") is a thousands mark,
+ * unless the reader writes decimals with a comma, when it is refused.
+ */
+function toPlainNumber(text: string, decimals: number, decimalComma: boolean): string | null {
+  const t = text.replace(/[\s\u00a0\u202f'’]/g, '');
+  const m = /^(-?)([\d.,]+)$/.exec(t);
+  if (!m || !/\d/.test(m[2])) return null;
+  const [, sign, body] = m;
+  const commas = body.split(',').length - 1;
+  const dots = body.split('.').length - 1;
+  const grouped = (s: string, sep: ',' | '.') => new RegExp(`^[1-9]\\d{0,2}(\\${sep}\\d{3})+$`).test(s);
+  if (commas && dots) {
+    // Both marks: the last one is the decimal point, the other groups thousands.
+    const dec = body.lastIndexOf(',') > body.lastIndexOf('.') ? ',' : '.';
+    const [whole, frac, ...more] = body.split(dec);
+    if (more.length || !grouped(whole, dec === ',' ? '.' : ',')) return null;
+    return `${sign}${whole.replace(/[.,]/g, '')}.${frac}`;
+  }
+  if (commas > 1) return grouped(body, ',') ? sign + body.replace(/,/g, '') : null;
+  if (dots > 1) return grouped(body, '.') ? sign + body.replace(/\./g, '') : null;
+  if (commas === 1) {
+    if (decimals !== 3 && grouped(body, ',')) return decimalComma ? null : sign + body.replace(',', '');
+    return sign + body.replace(',', '.');
+  }
+  return sign + body;
+}
+
+/** Parse user input like "42.60" or "42,60" into minor units for a currency. null = invalid. */
+export function parseAmount(text: string, currency: string, decimalComma = false): number | null {
   const exp = currencyExponent(currency);
-  const trimmed = text.trim().replace(/,/g, '');
-  if (!/^-?\d*(\.\d*)?$/.test(trimmed) || trimmed === '' || trimmed === '-' || trimmed === '.') return null;
-  const neg = trimmed.startsWith('-');
-  const body = neg ? trimmed.slice(1) : trimmed;
-  const [whole = '0', frac = ''] = body.split('.');
+  const plain = toPlainNumber(text.trim(), exp, decimalComma);
+  if (plain === null) return null;
+  const neg = plain.startsWith('-');
+  const [whole, frac = ''] = (neg ? plain.slice(1) : plain).split('.');
   if (frac.length > exp) return null; // more precision than the currency has
   const minor = parseInt(whole || '0', 10) * 10 ** exp + parseInt(frac.padEnd(exp, '0') || '0', 10);
   if (!Number.isSafeInteger(minor)) return null;
-  return neg ? -minor : minor;
+  return neg && minor !== 0 ? -minor : minor;
+}
+
+/** A percentage as typed ("33.33" or "33,33") in basis points. null = not a percentage with at most two decimals. */
+export function parsePercent(text: string): number | null {
+  const m = /^(\d{1,3})(?:[.,](\d{0,2}))?$/.exec(text.trim().replace(/\s*%$/, ''));
+  return m ? Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0')) : null;
+}
+
+/** Today on this device's calendar, as yyyy-mm-dd. `toISOString` would give UTC's day. */
+export function localToday(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 /** Format minor units for display, e.g. 4260 GBP -> "£42.60". */

@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { useRevealOnOpen } from '@unisim/sdk';
 import type { EventId, MemberEvent, PaymentEvent } from '../lib/events';
 import { allocate } from '../lib/allocate';
-import { COMMON_CURRENCIES, formatAmount, parseAmount, currencyExponent } from '../lib/money';
+import { COMMON_CURRENCIES, formatAmount, parseAmount, currencyExponent, localToday } from '../lib/money';
 import { useGroupStore, type PaymentFields } from '../stores/groupStore';
 import { btnPrimary, btnQuiet, card, CheckIcon, Key, inputCls, label, selectCls, usePrimaryClaim } from './ui';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localToday();
 
 /**
  * Not a member id — the sentinel for "everyone else, split equally". It is a

@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { useRevealOnOpen } from '@unisim/sdk';
 import type { EventId, ExpenseEvent, MemberEvent, SplitSpec } from '../lib/events';
-import { COMMON_CURRENCIES, currencyExponent, formatAmount, parseAmount } from '../lib/money';
+import { COMMON_CURRENCIES, currencyExponent, formatAmount, parseAmount, parsePercent, localToday } from '../lib/money';
 import { splitProblem } from '../lib/split';
 import { useGroupStore, type ExpenseFields } from '../stores/groupStore';
 import { btnPrimary, btnQuiet, card, CheckIcon, Key, inputCls, label, selectCls, MemberDot, usePrimaryClaim } from './ui';
@@ -19,7 +19,7 @@ interface AdjDraft {
   alloc: 'prorata' | 'even' | EventId; // member id = assigned to one person
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localToday();
 
 export default function ExpenseForm({
   members,
@@ -86,7 +86,7 @@ export default function ExpenseForm({
           mode: 'shares',
           shares: members
             .filter((m) => (percents[m.id] ?? '').trim() !== '')
-            .map((m) => ({ member: m.id, weight: Math.round(Number(percents[m.id]) * 100) })), // basis points
+            .map((m) => ({ member: m.id, weight: parsePercent(percents[m.id]) ?? NaN })), // basis points
         };
       }
       return {
@@ -103,7 +103,8 @@ export default function ExpenseForm({
     }
   }, [mode, participants, exactAmounts, weights, percents, items, adjustments, members, currency]);
 
-  const percentSum = mode === 'percent' ? members.reduce((a, m) => a + (Number(percents[m.id]) || 0), 0) : 100;
+  // Summed in basis points, as whole numbers: the split must reach exactly 10,000.
+  const percentSum = mode === 'percent' ? members.reduce((a, m) => a + (parsePercent(percents[m.id] ?? '') ?? 0), 0) : 10_000;
   // The running total for the uneven split. Blank and unparseable boxes count
   // as nothing rather than freezing the tally — you are meant to watch this
   // while you type, and it is the save button's job to refuse a bad split.
@@ -114,6 +115,7 @@ export default function ExpenseForm({
   const hasNaN =
     split !== null &&
     ((split.mode === 'exact' && split.amounts.some((a) => Number.isNaN(a.minor))) ||
+      (split.mode === 'shares' && split.shares.some((a) => Number.isNaN(a.weight))) ||
       (split.mode === 'itemised' &&
         (split.items.some((i) => Number.isNaN(i.minor)) || split.adjustments.some((a) => Number.isNaN(a.minor)))));
 
@@ -124,8 +126,8 @@ export default function ExpenseForm({
         : `Not a valid ${currency} amount.`
       : description.trim() === ''
         ? 'Give it a description.'
-        : mode === 'percent' && Math.abs(percentSum - 100) > 1e-9
-          ? `Percentages add to ${round2(percentSum)}%, not 100% — the app won't guess who absorbs the difference.`
+        : mode === 'percent' && percentSum !== 10_000
+          ? `Percentages add to ${percentSum / 100}%, not 100%, and the app won't guess who absorbs the difference.`
           : split === null || hasNaN
             ? 'Fill in every amount.'
             : splitProblem(split, minor)?.replace(String(minor), formatAmount(minor, currency));
@@ -274,8 +276,8 @@ export default function ExpenseForm({
             </div>
           ))}
           {mode === 'percent' && (
-            <p className={`text-xs ${Math.abs(percentSum - 100) > 1e-9 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'}`}>
-              Total: {round2(percentSum)}%
+            <p className={`text-xs ${percentSum !== 10_000 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'}`}>
+              Total: {percentSum / 100}%
             </p>
           )}
           {mode === 'exact' && (
@@ -543,10 +545,6 @@ function minorToText(minor: number, currency: string): string {
   const abs = Math.abs(minor);
   const s = exp === 0 ? String(abs) : `${Math.floor(abs / 10 ** exp)}.${String(abs % 10 ** exp).padStart(exp, '0')}`;
   return minor < 0 ? `-${s}` : s;
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 function initialMode(split?: SplitSpec): Mode {

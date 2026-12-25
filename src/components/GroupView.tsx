@@ -5,7 +5,7 @@ import { balances, pairwiseDebts } from '../lib/balances';
 import { dueOccurrence, type RecurringTemplate } from '../lib/recurring';
 import { chooseSettlePlan } from '../lib/settle';
 import { groupStats } from '../lib/stats';
-import { formatAmount } from '../lib/money';
+import { formatAmount, localToday } from '../lib/money';
 import EntryList from './EntryList';
 import ExpenseForm from './ExpenseForm';
 import PaymentForm from './PaymentForm';
@@ -195,7 +195,7 @@ function RecurringNudges() {
   const addOccurrence = useGroupStore((s) => s.addOccurrence);
   const skipOccurrence = useGroupStore((s) => s.skipOccurrence);
   if (!activeId || !group?.recurring?.length) return null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   const due = group.recurring
     .map((t) => ({ t, due: dueOccurrence(t, today) }))
     .filter((x): x is { t: RecurringTemplate; due: string } => x.due !== null);
